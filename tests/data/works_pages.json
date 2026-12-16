@@ -1,0 +1,99 @@
+[
+  {
+    "_cursor": "*",
+    "meta": {"count": 5, "per_page": 3, "next_cursor": "page2"},
+    "results": [
+      {
+        "id": "https://openalex.org/W1",
+        "doi": "https://doi.org/10.1000/ABC.1",
+        "title": "Gold article",
+        "publication_year": 2023,
+        "type": "article",
+        "language": "en",
+        "open_access": {"is_oa": true, "oa_status": "gold"},
+        "best_oa_location": {"license": "cc-by"},
+        "primary_location": {"source": {"display_name": "Journal A"}},
+        "is_retracted": false,
+        "authorships": [
+          {"author": {"orcid": "https://orcid.org/0000-0000-0000-0001"}},
+          {"author": {"orcid": null}}
+        ],
+        "funders": [{"id": "https://openalex.org/F1"}],
+        "cited_by_count": 10
+      },
+      {
+        "id": "https://openalex.org/W2",
+        "doi": null,
+        "title": "Closed article",
+        "publication_year": 2023,
+        "type": "article",
+        "language": "es",
+        "open_access": {"is_oa": false, "oa_status": "closed"},
+        "best_oa_location": null,
+        "primary_location": {"source": null},
+        "is_retracted": true,
+        "authorships": [{"author": {"orcid": null}}],
+        "funders": [],
+        "cited_by_count": 3
+      },
+      {
+        "id": "https://openalex.org/W3",
+        "doi": "https://doi.org/10.1000/abc.3",
+        "title": "Green preprint",
+        "publication_year": 2024,
+        "type": "preprint",
+        "language": "en",
+        "open_access": {"is_oa": true, "oa_status": "green"},
+        "best_oa_location": {"license": null},
+        "primary_location": {"source": {"display_name": "Repository B"}},
+        "is_retracted": false,
+        "authorships": [
+          {"author": {"orcid": "https://orcid.org/0000-0000-0000-0002"}}
+        ],
+        "funders": [],
+        "cited_by_count": 0
+      }
+    ]
+  },
+  {
+    "_cursor": "page2",
+    "meta": {"count": 5, "per_page": 3, "next_cursor": "page3"},
+    "results": [
+      {
+        "id": "https://openalex.org/W4",
+        "doi": "https://doi.org/10.1000/abc.4",
+        "title": "Diamond article",
+        "publication_year": 2024,
+        "type": "article",
+        "language": "en",
+        "open_access": {"is_oa": true, "oa_status": "diamond"},
+        "best_oa_location": {"license": "cc-by-nc"},
+        "primary_location": {"source": {"display_name": "Journal C"}},
+        "is_retracted": false,
+        "authorships": [],
+        "funders": [{"id": "https://openalex.org/F2"}],
+        "cited_by_count": 1
+      },
+      {
+        "id": "https://openalex.org/W1",
+        "doi": "https://doi.org/10.1000/abc.1",
+        "title": "Gold article (duplicate across pages)",
+        "publication_year": 2023,
+        "type": "article",
+        "language": "en",
+        "open_access": {"is_oa": true, "oa_status": "gold"},
+        "best_oa_location": {"license": "cc-by"},
+        "primary_location": {"source": {"display_name": "Journal A"}},
+        "is_retracted": false,
+        "authorships": [],
+        "funders": [],
+        "cited_by_count": 10
+      }
+    ]
+  },
+  {
+    "_cursor": "page3",
+    "meta": {"count": 5, "per_page": 3, "next_cursor": null},
+    "results": []
+  }
+]
