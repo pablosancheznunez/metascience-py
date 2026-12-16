@@ -3,7 +3,7 @@
 [![PyPI](https://img.shields.io/pypi/v/metascience)](https://pypi.org/project/metascience/)
 [![Python](https://img.shields.io/pypi/pyversions/metascience)](https://pypi.org/project/metascience/)
 [![tests](https://github.com/pablosancheznunez/metascience-py/actions/workflows/tests.yml/badge.svg)](https://github.com/pablosancheznunez/metascience-py/actions/workflows/tests.yml)
-[![docs](https://img.shields.io/badge/docs-online-blue)](https://pablosancheznunez.github.io/metascience-py/)
+[![docs](https://img.shields.io/badge/docs-online-blue)](https://pablosancheznunez.com/metascience-py/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 Indicators for **metascience** (research on research), built only on open
@@ -66,7 +66,7 @@ metascience benchmark --ror 0xxxxxxxx --country ES --world --years 2024 --type a
 metascience integrity --ror 0xxxxxxxx --years 2020-2024 --by year
 ```
 
-The [documentation](https://pablosancheznunez.github.io/metascience-py/) has a
+The [documentation](https://pablosancheznunez.com/metascience-py/) has a
 tutorial, the methods and their caveats, and the full API reference.
 
 ## API keys
@@ -84,7 +84,7 @@ Keys and e-mail addresses are sent to the API but never written to the cache.
 - Indicators are only as good as the source metadata, so run `quality_report` first.
 - A retraction flag is a signal, not a verdict about the authors.
 
-See [Methods and caveats](https://pablosancheznunez.github.io/metascience-py/methods/).
+See [Methods and caveats](https://pablosancheznunez.com/metascience-py/methods/).
 
 ## Citing
 

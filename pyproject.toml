@@ -47,7 +47,7 @@ docs = ["mkdocs-material>=9", "mkdocstrings[python]>=0.25"]
 
 [project.urls]
 Homepage = "https://github.com/pablosancheznunez/metascience-py"
-Documentation = "https://pablosancheznunez.github.io/metascience-py/"
+Documentation = "https://pablosancheznunez.com/metascience-py/"
 Issues = "https://github.com/pablosancheznunez/metascience-py/issues"
 Changelog = "https://github.com/pablosancheznunez/metascience-py/blob/main/CHANGELOG.md"
 
