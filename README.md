@@ -8,8 +8,8 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ORCID](https://img.shields.io/badge/ORCID-0000--0001--7845--9506-A6CE39?logo=orcid&logoColor=white)](https://orcid.org/0000-0001-7845-9506)
 
-Indicators for **metascience** (research on research) and **forensic
-scientometrics**, built only on open scholarly data: [OpenAlex](https://openalex.org),
+Indicators for **metascience** (research on research), built only on open
+scholarly data: [OpenAlex](https://openalex.org),
 [Crossref](https://www.crossref.org) (including the Retraction Watch database)
 and [Unpaywall](https://unpaywall.org).
 

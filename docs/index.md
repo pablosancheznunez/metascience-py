@@ -1,7 +1,7 @@
 # metascience
 
-Indicators for **metascience** (research on research) and **forensic
-scientometrics**, built only on open scholarly data: [OpenAlex](https://openalex.org),
+Indicators for **metascience** (research on research), built only on open
+scholarly data: [OpenAlex](https://openalex.org),
 [Crossref](https://www.crossref.org) (including the Retraction Watch database)
 and [Unpaywall](https://unpaywall.org).
 

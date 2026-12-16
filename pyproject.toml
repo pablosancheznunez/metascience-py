@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "metascience"
 dynamic = ["version"]
-description = "Metascience and forensic scientometrics from open scholarly data: open access, impact, integrity, retractions, paper-mill signals. OpenAlex, Crossref, Unpaywall, WoS/Scopus exports."
+description = "Metascience indicators from open scholarly data: open access, impact, research integrity and retractions. OpenAlex, Crossref, Unpaywall, WoS/Scopus exports."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
