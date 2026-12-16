@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use metascience, please cite it as below."
 type: software
 title: "metascience: metascience indicators from open scholarly data"
-version: 0.2.1
+version: 0.3.0
 doi: 10.5281/zenodo.25287026
 date-released: 2026-12-16
 authors:
@@ -18,6 +18,8 @@ keywords:
   - open access
   - research integrity
   - retractions
+  - forensic scientometrics
+  - research misconduct
   - OpenAlex
   - Crossref
   - Python

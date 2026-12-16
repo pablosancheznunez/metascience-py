@@ -21,6 +21,21 @@ metascience quality --ror 0xxxxxxxx --years 2024
 
 # Download works and save them with their provenance
 metascience fetch --ror 0xxxxxxxx --years 2024 -o works.csv
+
+# Forensic screen (signals for review, not findings)
+metascience forensic --ror 0xxxxxxxx --years 2024
+
+# Full HTML report
+metascience report --ror 0xxxxxxxx --years 2020-2024 -o report.html
+
+# Read WoS/Scopus/Dimensions/Lens exports, complete them with OpenAlex
+metascience import savedrecs.txt scopus.csv --report report.html -o works.csv
+
+# Web interface (pip install "metascience[app]")
+metascience app
+
+# How to cite
+metascience cite
 ```
 
 Options common to every command:

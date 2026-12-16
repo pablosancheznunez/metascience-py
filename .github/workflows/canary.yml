@@ -1,0 +1,49 @@
+name: api-canary
+
+# Every Monday, run the live tests against the real OpenAlex and Crossref
+# APIs. If an API changed in a way that breaks the
+# package, open (or update) a GitHub issue so nobody has to watch by hand.
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev]"
+      - id: tests
+        run: pytest -m live -v 2>&1 | tee live.log
+        continue-on-error: true
+        env:
+          OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
+      - name: Open an issue if the APIs changed
+        if: steps.tests.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Live API tests failing"
+          body="The weekly live tests failed on $(date -u +%Y-%m-%d). An external API may have changed.
+
+          Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+          \`\`\`
+          $(tail -n 60 live.log)
+          \`\`\`"
+          existing=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
+          exit 1

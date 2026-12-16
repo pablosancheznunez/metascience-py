@@ -1,8 +1,12 @@
 """metascience: indicators for research on research, built on open scholarly data."""
 
-__version__ = "0.2.1"
+__version__ = "0.3.0"
 
+from . import forensics  # noqa: E402
+from .cite import cite  # noqa: E402
 from .crossref import CrossrefClient, CrossrefError, retraction_dates, update_notices  # noqa: E402
+from .forensics import forensic_screen  # noqa: E402
+from .importers import enrich, read_export, read_exports  # noqa: E402
 from .integrity import (  # noqa: E402
     citations_after_retraction,
     cited_retracted,
@@ -26,13 +30,39 @@ from .openalex import (  # noqa: E402
     make_filters,
     works_to_frame,
 )
+from .practices import (  # noqa: E402
+    ai_disclosure_rate,
+    apc_summary,
+    collaboration_summary,
+    impact_summary,
+    list_breakdown,
+    topic_breakdown,
+)
 from .provenance import provenance, save  # noqa: E402
 from .quality import quality_report  # noqa: E402
+from .report import build_report as report_html  # noqa: E402
+from .report import report  # noqa: E402
+from .snapshot import works_from_snapshot  # noqa: E402
 from .stats import proportion_table, wilson_ci  # noqa: E402
 from .unpaywall import UnpaywallClient, UnpaywallError, oa_agreement, unpaywall_status  # noqa: E402
 
 __all__ = [
     "OA_STATUSES",
+    "ai_disclosure_rate",
+    "apc_summary",
+    "cite",
+    "collaboration_summary",
+    "enrich",
+    "forensic_screen",
+    "forensics",
+    "impact_summary",
+    "list_breakdown",
+    "read_export",
+    "read_exports",
+    "report",
+    "report_html",
+    "topic_breakdown",
+    "works_from_snapshot",
     "CrossrefClient",
     "CrossrefError",
     "OpenAlexClient",

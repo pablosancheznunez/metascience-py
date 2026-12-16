@@ -16,6 +16,9 @@ theme:
 nav:
   - Home: index.md
   - Tutorial: tutorial.md
+  - Data sources: sources.md
+  - Forensic scientometrics: forensics.md
+  - Reports and web app: reports.md
   - Methods and caveats: methods.md
   - Command line: cli.md
   - API reference: api.md

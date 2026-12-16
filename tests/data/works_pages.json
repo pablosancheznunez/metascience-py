@@ -23,20 +23,51 @@
         },
         "primary_location": {
           "source": {
-            "display_name": "Journal A"
+            "display_name": "Journal A",
+            "id": "https://openalex.org/S1",
+            "is_in_doaj": false,
+            "is_core": true,
+            "is_suspected_hijacked": false
           }
         },
         "is_retracted": false,
         "authorships": [
           {
             "author": {
-              "orcid": "https://orcid.org/0000-0000-0000-0001"
-            }
+              "orcid": "https://orcid.org/0000-0000-0000-0001",
+              "id": "https://openalex.org/A10"
+            },
+            "institutions": [
+              {
+                "id": "https://openalex.org/I1",
+                "ror": "https://ror.org/012345678"
+              },
+              {
+                "id": "https://openalex.org/I2"
+              },
+              {
+                "id": "https://openalex.org/I3"
+              }
+            ],
+            "countries": [
+              "ES",
+              "FR"
+            ]
           },
           {
             "author": {
-              "orcid": null
-            }
+              "orcid": null,
+              "id": "https://openalex.org/A11"
+            },
+            "institutions": [
+              {
+                "id": "https://openalex.org/I1",
+                "ror": "https://ror.org/012345678"
+              }
+            ],
+            "countries": [
+              "ES"
+            ]
           }
         ],
         "funders": [
@@ -49,7 +80,68 @@
           "https://openalex.org/W100",
           "https://openalex.org/W101"
         ],
-        "is_paratext": false
+        "is_paratext": false,
+        "fwci": 2.5,
+        "citation_normalized_percentile": {
+          "value": 0.95,
+          "is_in_top_1_percent": false,
+          "is_in_top_10_percent": true
+        },
+        "apc_list": {
+          "value": 2000,
+          "currency": "EUR",
+          "value_usd": 2200
+        },
+        "apc_paid": {
+          "value": 2000,
+          "currency": "EUR",
+          "value_usd": 2200
+        },
+        "has_ai_disclosure": true,
+        "study_designs": [
+          {
+            "id": "x",
+            "display_name": "Randomized Controlled Trial"
+          }
+        ],
+        "sustainable_development_goals": [
+          {
+            "id": "https://metadata.un.org/sdg/3",
+            "display_name": "Good health and well-being",
+            "score": 0.9
+          }
+        ],
+        "primary_topic": {
+          "display_name": "Bibliometrics",
+          "subfield": {
+            "display_name": "Information Systems"
+          },
+          "field": {
+            "display_name": "Computer Science"
+          },
+          "domain": {
+            "display_name": "Physical Sciences"
+          }
+        },
+        "countries_distinct_count": 2,
+        "institutions_distinct_count": 3,
+        "abstract_inverted_index": {
+          "We": [
+            0
+          ],
+          "use": [
+            1
+          ],
+          "counterfeit": [
+            2
+          ],
+          "consciousness": [
+            3
+          ],
+          "here.": [
+            4
+          ]
+        }
       },
       {
         "id": "https://openalex.org/W2",
@@ -70,8 +162,18 @@
         "authorships": [
           {
             "author": {
-              "orcid": null
-            }
+              "orcid": null,
+              "id": "https://openalex.org/A20"
+            },
+            "institutions": [
+              {
+                "id": "https://openalex.org/I1",
+                "ror": "https://ror.org/012345678"
+              }
+            ],
+            "countries": [
+              "ES"
+            ]
           }
         ],
         "funders": [],
@@ -80,7 +182,22 @@
           "https://openalex.org/W101",
           "https://openalex.org/W102"
         ],
-        "is_paratext": false
+        "is_paratext": false,
+        "fwci": 0.5,
+        "citation_normalized_percentile": {
+          "value": 0.4,
+          "is_in_top_1_percent": false,
+          "is_in_top_10_percent": false
+        },
+        "has_ai_disclosure": false,
+        "countries_distinct_count": 1,
+        "institutions_distinct_count": 1,
+        "primary_topic": {
+          "display_name": "Bibliometrics",
+          "field": {
+            "display_name": "Computer Science"
+          }
+        }
       },
       {
         "id": "https://openalex.org/W3",
@@ -98,21 +215,39 @@
         },
         "primary_location": {
           "source": {
-            "display_name": "Repository B"
+            "display_name": "Repository B",
+            "id": "https://openalex.org/S2",
+            "is_in_doaj": false,
+            "is_core": true,
+            "is_suspected_hijacked": false
           }
         },
         "is_retracted": false,
         "authorships": [
           {
             "author": {
-              "orcid": "https://orcid.org/0000-0000-0000-0002"
-            }
+              "orcid": "https://orcid.org/0000-0000-0000-0002",
+              "id": "https://openalex.org/A30"
+            },
+            "institutions": [
+              {
+                "id": "https://openalex.org/I1",
+                "ror": "https://ror.org/012345678"
+              }
+            ],
+            "countries": [
+              "ES"
+            ]
           }
         ],
         "funders": [],
         "cited_by_count": 0,
         "referenced_works": [],
-        "is_paratext": false
+        "is_paratext": false,
+        "fwci": null,
+        "citation_normalized_percentile": null,
+        "countries_distinct_count": 1,
+        "institutions_distinct_count": 1
       }
     ]
   },
@@ -140,7 +275,11 @@
         },
         "primary_location": {
           "source": {
-            "display_name": "Journal C"
+            "display_name": "Journal C",
+            "id": "https://openalex.org/S3",
+            "is_in_doaj": true,
+            "is_core": false,
+            "is_suspected_hijacked": true
           }
         },
         "is_retracted": false,
@@ -154,7 +293,35 @@
         "referenced_works": [
           "https://openalex.org/W100"
         ],
-        "is_paratext": false
+        "is_paratext": false,
+        "fwci": 1.0,
+        "citation_normalized_percentile": {
+          "value": 0.99,
+          "is_in_top_1_percent": true,
+          "is_in_top_10_percent": true
+        },
+        "apc_list": {
+          "value_usd": 0
+        },
+        "apc_paid": {
+          "value_usd": 0
+        },
+        "countries_distinct_count": 0,
+        "institutions_distinct_count": 0,
+        "sustainable_development_goals": [
+          {
+            "display_name": "Good health and well-being"
+          },
+          {
+            "display_name": "Quality education"
+          }
+        ],
+        "primary_topic": {
+          "display_name": "Open access",
+          "field": {
+            "display_name": "Social Sciences"
+          }
+        }
       },
       {
         "id": "https://openalex.org/W1",

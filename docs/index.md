@@ -1,7 +1,7 @@
 # metascience
 
-Indicators for **metascience** (research on research), built only on open
-scholarly data: [OpenAlex](https://openalex.org),
+Indicators for **metascience** (research on research) and **forensic
+scientometrics**, built only on open scholarly data: [OpenAlex](https://openalex.org),
 [Crossref](https://www.crossref.org) (including the Retraction Watch database)
 and [Unpaywall](https://unpaywall.org).
 
@@ -14,10 +14,14 @@ and package version.
 | Area | Functions |
 |---|---|
 | Open access | `oa_breakdown`, `oa_rate`, `license_breakdown`, `oa_counts`, `benchmark_oa` |
+| Impact and practices | `impact_summary`, `collaboration_summary`, `apc_summary`, `ai_disclosure_rate`, `topic_breakdown`, `list_breakdown` |
+| Forensic scientometrics | `forensic_screen`, `tortured_phrases`, `hyperprolific_authors`, `citation_concentration`, `source_growth`, `retraction_hotspots`, ... |
 | Research integrity | `integrity_summary`, `retracted` |
 | Retracted literature | `cited_retracted`, `citations_after_retraction`, `retraction_summary`, `update_notices` |
 | Data quality | `quality_report`, `oa_agreement` (OpenAlex vs Unpaywall) |
-| Reproducibility | `provenance`, `save` |
+| Reproducibility | `provenance`, `save`, `works_from_snapshot`, `sample=`/`seed=` |
+| Other sources | `read_export(s)` + `enrich` for Web of Science, Scopus, Dimensions and Lens |
+| Sharing | `report` (HTML), `metascience app` (web interface), `cite` |
 
 Rates come with Wilson confidence intervals. Without them you cannot tell a
 real difference from noise, especially for small groups or rare events like

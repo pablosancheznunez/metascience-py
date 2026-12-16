@@ -35,7 +35,7 @@ def test_fetch_works_pages_and_dedupes(client):
     assert list(df.columns) == list(COLUMNS)
     assert df["openalex_id"].tolist() == ["W1", "W2", "W3", "W4"]
     calls = client.session.calls
-    assert [c["params"]["cursor"] for c in calls] == ["*", "page2", "page3"]
+    assert [c["params"]["page"] for c in calls] == [1, 2]   # basic paging without a key
     assert calls[0]["params"]["filter"] == (
         f"authorships.institutions.ror:{ROR},publication_year:2023-2024,is_paratext:false"
     )
@@ -172,3 +172,44 @@ def test_live_openalex(tmp_path):
     assert df["oa_status"].notna().all()
     counts = count_works("open_access.oa_status", years=2024, types="article", client=c)
     assert counts.sum() > 1_000_000
+
+
+def test_cursor_paging_with_key(pages):
+    session = FakeSession(works_handler(pages))
+    c = OpenAlexClient(cache_dir=None, session=session, api_key="k")
+    assert len(fetch_works(years=2023, client=c)) == 4
+    assert [x["params"]["cursor"] for x in session.calls] == ["*", "page2", "page3"]
+
+
+def test_basic_paging_limit_warns(monkeypatch):
+    import metascience.openalex as oa
+
+    monkeypatch.setattr(oa, "MAX_BASIC_PAGING", 2)
+
+    def handler(url, params):
+        n = params["page"]
+        return {"meta": {"count": 10}, "results": [{"id": f"https://openalex.org/W{n}{i}"}
+                                                    for i in range(2)]}
+
+    c = OpenAlexClient(cache_dir=None, session=FakeSession(handler), api_key="")
+    with pytest.warns(UserWarning, match="API key"):
+        df = oa.works_to_frame(c.iter_works({"publication_year": 2023}, per_page=2))
+    assert len(df) == 2
+
+
+def test_401_explains_api_key(pages):
+    session = FakeSession(works_handler(pages), fail_first=1, status=401)
+    c = OpenAlexClient(cache_dir=None, session=session, api_key="")
+    with pytest.raises(OpenAlexError, match="openalex.org/settings/api"):
+        fetch_works(years=2023, client=c)
+
+
+def test_random_sample_uses_page_paging(pages):
+    session = FakeSession(works_handler(pages))
+    c = OpenAlexClient(cache_dir=None, session=session, api_key="k")
+    df = fetch_works(years=2023, sample=5, seed=7, client=c)
+    params = session.calls[0]["params"]
+    assert params["sample"] == 5 and params["seed"] == 7 and "cursor" not in params
+    assert provenance(df)["query"]["order"] == "random sample"
+    with pytest.raises(ValueError):
+        fetch_works(years=2023, sample=20_000, client=c)

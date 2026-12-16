@@ -56,6 +56,21 @@ ms.integrity_summary(works, by="year")   # retractions (with CI), ORCID, funders
 ms.retracted(works)
 ```
 
+For a representative picture, use a random sample (`sample=2000, seed=1`)
+instead of `max_works`, which returns the most cited works first.
+
+## 2b. Impact, collaboration, APCs and more
+
+```python
+ms.impact_summary(works, by="year")         # FWCI, top 10% / 1% with CIs
+ms.collaboration_summary(works, by="year")  # international, multi-institution
+ms.apc_summary(works, by="year")            # estimated APCs (USD)
+ms.ai_disclosure_rate(works, by="year")     # declared use of AI
+ms.topic_breakdown(works, "field")          # OpenAlex fields
+ms.list_breakdown(works, "study_designs")   # RCTs, reviews, ...
+ms.list_breakdown(works, "sdgs")            # Sustainable Development Goals
+```
+
 ## 3. Citations to retracted work
 
 ```python
@@ -79,6 +94,17 @@ because publication dates are only reliable to the year.
 up = ms.unpaywall_status(works["doi"], email="you@example.org")
 table, agreement = ms.oa_agreement(works, up)
 ```
+
+## 4b. Forensic screening
+
+```python
+from metascience import forensics as fx
+
+works = ms.fetch_works(ror="0xxxxxxxx", years=2024, include_abstracts=True)
+fx.forensic_screen(works)
+```
+
+See [Forensic scientometrics](forensics.md) before using these results.
 
 ## 5. Keep the provenance
 

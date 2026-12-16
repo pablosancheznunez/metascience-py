@@ -7,8 +7,8 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25287026.svg)](https://doi.org/10.5281/zenodo.25287026)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-Indicators for **metascience** (research on research), built only on open
-scholarly data: [OpenAlex](https://openalex.org),
+Indicators for **metascience** (research on research) and **forensic
+scientometrics**, built only on open scholarly data: [OpenAlex](https://openalex.org),
 [Crossref](https://www.crossref.org) (including the Retraction Watch database)
 and [Unpaywall](https://unpaywall.org).
 
@@ -17,6 +17,17 @@ and [Unpaywall](https://unpaywall.org).
 - **Research integrity**: retractions, ORCID coverage, declared funding.
 - **Retracted literature**: which references point to retracted work, and
   whether they were cited *after* the retraction (with Crossref dates).
+- **Impact and practices**: field-normalized impact (FWCI, top 10% / 1%),
+  collaboration, estimated APCs, declared use of AI, fields, study designs
+  and SDGs.
+- **Forensic scientometrics**: screening signals for human review, including
+  tortured phrases, hyperprolific authors, hijacked journals, citation
+  concentration, affiliation inflation, duplicate titles, journal output
+  explosions and retraction hotspots.
+- **Any starting point**: OpenAlex queries, reproducible random samples,
+  exports from Web of Science, Scopus, Dimensions and Lens (completed with
+  OpenAlex), or the offline OpenAlex snapshot.
+- **Sharing**: a one-call HTML report and a web app for non-programmers.
 - **Data quality**: checks to run before trusting any indicator, and an
   OpenAlex vs Unpaywall agreement table.
 - **Reproducibility**: every table records its source, exact query, retrieval
@@ -56,6 +67,16 @@ ms.integrity_summary(works, by="year")
 works = ms.fetch_works(ror="0xxxxxxxx", years=2024, include_references=True)
 cited = ms.citations_after_retraction(ms.cited_retracted(works))
 
+# Forensic screen: signals for human review, not findings
+from metascience import forensics as fx
+fx.forensic_screen(ms.fetch_works(ror="0xxxxxxxx", years=2024, include_abstracts=True))
+
+# Your own Web of Science / Scopus exports, completed with OpenAlex
+works = ms.enrich(ms.read_exports(["savedrecs.txt", "scopus.csv"]))
+
+# Everything in one HTML report
+ms.report(works, "report.html")
+
 # Keep the provenance
 ms.save(works, "works.csv")          # + works.provenance.json
 ```
@@ -65,6 +86,8 @@ Or from the command line:
 ```bash
 metascience benchmark --ror 0xxxxxxxx --country ES --world --years 2024 --type article
 metascience integrity --ror 0xxxxxxxx --years 2020-2024 --by year
+metascience report --ror 0xxxxxxxx --years 2020-2024 -o report.html
+metascience app        # web interface: pip install "metascience[app]"
 ```
 
 The [documentation](https://pablosancheznunez.com/metascience-py/) has a
@@ -73,7 +96,7 @@ tutorial, the methods and their caveats, and the full API reference.
 ## API keys
 
 - **OpenAlex**: without a key, requests share a small daily budget per IP
-  address. Get a free key at <https://openalex.org/settings/api> and set
+  address and a query returns at most 10,000 works. Get a free key at <https://openalex.org/settings/api> and set
   `OPENALEX_API_KEY`.
 - **Crossref**: optional e-mail for the polite pool, in `CROSSREF_MAILTO`.
 - **Unpaywall**: e-mail required, in `UNPAYWALL_EMAIL` or `email=`.
@@ -83,7 +106,10 @@ Keys and e-mail addresses are sent to the API but never written to the cache.
 ## Caveats
 
 - Indicators are only as good as the source metadata, so run `quality_report` first.
-- A retraction flag is a signal, not a verdict about the authors.
+- A retraction flag is a signal, not a verdict about the authors. The same
+  goes for every forensic signal.
+- `max_works` returns the most cited works first. For a representative
+  sample, use `sample=` and `seed=`.
 
 See [Methods and caveats](https://pablosancheznunez.com/metascience-py/methods/).
 

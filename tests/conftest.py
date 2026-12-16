@@ -54,10 +54,16 @@ class FakeSession:
 
 
 def works_handler(pages: list[dict]) -> Handler:
+    """Serve recorded pages by cursor (with a key) or by page number (without)."""
     by_cursor = {p["_cursor"]: p for p in pages}
 
     def handler(url: str, params: dict):
-        return by_cursor[params["cursor"]]
+        if "cursor" in params:
+            return by_cursor[params["cursor"]]
+        number = int(params["page"])
+        if number > len(pages):
+            return {"meta": {"count": 5}, "results": []}
+        return pages[number - 1]
 
     return handler
 

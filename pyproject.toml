@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "metascience"
 dynamic = ["version"]
-description = "Metascience indicators (open access, research integrity, retractions) from open scholarly data: OpenAlex, Crossref and Unpaywall."
+description = "Metascience and forensic scientometrics from open scholarly data: open access, impact, integrity, retractions, paper-mill signals. OpenAlex, Crossref, Unpaywall, WoS/Scopus exports."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -24,6 +24,11 @@ keywords = [
     "crossref",
     "unpaywall",
     "retraction-watch",
+    "forensic-scientometrics",
+    "research-misconduct",
+    "paper-mills",
+    "scopus",
+    "web-of-science",
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -44,6 +49,7 @@ metascience = "metascience.cli:main"
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-cov", "ruff", "build"]
 docs = ["mkdocs-material>=9", "mkdocstrings[python]>=0.25"]
+app = ["streamlit>=1.30"]
 
 [project.urls]
 Homepage = "https://github.com/pablosancheznunez/metascience-py"

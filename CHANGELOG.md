@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.3.0 (2026-12-16)
+
+### New
+
+- **Forensic scientometrics** (`metascience.forensics`). Screening signals for
+  human review: `forensic_screen`, `tortured_phrases` (with `load_phrases`),
+  `hijacked_sources`, `affiliation_inflation`, `duplicate_titles`,
+  `retraction_hotspots`, `hyperprolific_authors`, `citation_concentration`
+  and `source_growth`.
+- **Research practices** (`metascience.practices`): `impact_summary` (FWCI,
+  top 10% and top 1% with CIs), `collaboration_summary`, `apc_summary`,
+  `ai_disclosure_rate`, `topic_breakdown` and `list_breakdown` (study
+  designs, SDGs, countries...).
+- **Exports**: `read_export` and `read_exports` for Web of Science, Scopus,
+  Dimensions and Lens; `enrich` completes them with OpenAlex by DOI.
+- **Offline**: `works_from_snapshot` reads the OpenAlex snapshot.
+- **Reports**: `report()` writes a self-contained HTML report.
+- **Web app**: `metascience app`, with `pip install "metascience[app]"`.
+- `cite()` and `metascience cite`.
+- Random samples: `fetch_works(sample=..., seed=...)`.
+- New columns: `fwci`, citation percentiles, APCs, AI disclosure, study
+  designs, SDGs, topic/subfield/field/domain, numbers of countries and
+  institutions, source id and flags (DOAJ, core, suspected hijacked), author
+  and institution ids, countries, and the largest number of affiliations of
+  any author.
+- `fetch_works(include_abstracts=True)` rebuilds abstracts.
+- CLI: `forensic`, `report`, `import`, `app` and `cite`.
+- Maintenance: a weekly live-API canary that opens an issue when an API
+  changes, and Dependabot.
+
+### Changed
+
+- Without an OpenAlex API key, downloads use basic paging (up to 10,000
+  results, with a warning), because OpenAlex now requires a key for cursor
+  paging. With a key, cursor paging is used as before.
+- A clear error explains how to get an OpenAlex key when the API asks for one.
+
 ## 0.2.1 (2026-12-16)
 
 - Citation metadata: ORCID in `CITATION.cff` and a `.zenodo.json` file, so that each release gets a DOI on Zenodo.

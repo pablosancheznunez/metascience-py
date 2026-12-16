@@ -38,6 +38,31 @@ how much the rate would vary for a group of that size.
 A retraction is a signal about a publication, not a verdict about its authors.
 Many retractions come from honest error.
 
+## Normalized impact
+
+`fwci` (Field-Weighted Citation Impact) and the citation percentiles come from
+OpenAlex. They compare each work with works of the same field, year and type:
+an FWCI of 1 is the world average. FWCI is very skewed, so report the median
+and the share in the top 10% together with the mean.
+
+## APCs
+
+`apc_list_usd` is the journal's list price. `apc_paid_usd` is OpenAlex's
+estimate of what was paid. Waivers, discounts and transformative agreements
+are invisible, so totals are upper-bound **estimates** of spending.
+
+## AI disclosure
+
+`has_ai_disclosure` comes from OpenAlex's analysis of full texts. Works
+without full text in OpenAlex can never be flagged, so the rate is a lower
+bound.
+
+## Sampling
+
+OpenAlex returns the most cited works first, so a capped download
+(`max_works`) is biased towards highly cited work. Use `sample=` and `seed=`
+for a reproducible random sample.
+
 ## Known limitations
 
 - **Coverage and metadata.** Affiliations, languages and open access status in

@@ -6,6 +6,10 @@ Examples
     metascience benchmark --ror 0xxxxxxxx --country ES --years 2024
     metascience fetch --ror 0xxxxxxxx --years 2024 -o works.csv
     metascience integrity --ror 0xxxxxxxx --years 2020-2024 --by year
+    metascience forensic --ror 0xxxxxxxx --years 2024
+    metascience report --ror 0xxxxxxxx --years 2020-2024 -o report.html
+    metascience import savedrecs.txt scopus.csv --report report.html -o works.csv
+    metascience app
 """
 
 from __future__ import annotations
@@ -17,12 +21,28 @@ from collections.abc import Sequence
 import pandas as pd
 
 from . import __version__
+from .cite import cite
+from .forensics import forensic_screen
+from .importers import enrich, read_exports
 from .integrity import integrity_summary
 from .openaccess import NOT_OPEN, benchmark_oa, oa_breakdown, oa_counts, oa_rate
 from .openalex import OpenAlexClient, fetch_works
 from .provenance import save
 from .quality import quality_report
+from .report import report
 from .stats import proportion_table
+
+
+def _run_app() -> int:
+    import importlib.util
+    import subprocess
+    from pathlib import Path
+
+    if importlib.util.find_spec("streamlit") is None:
+        print('The app needs Streamlit: pip install "metascience[app]"', file=sys.stderr)
+        return 1
+    app = Path(__file__).with_name("app.py")
+    return subprocess.call([sys.executable, "-m", "streamlit", "run", str(app)])
 
 
 def oa_counts_share(counts: pd.DataFrame) -> pd.DataFrame:
@@ -93,13 +113,46 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("quality", help="data quality report")
     _common(p)
     p.add_argument("--max", type=int, dest="max_works", help="stop after N works")
+
+    p = sub.add_parser("forensic", help="forensic screen (signals for review, not findings)")
+    _common(p)
+    p.add_argument("--max", type=int, dest="max_works", help="stop after N works")
+
+    p = sub.add_parser("report", help="full HTML report")
+    _common(p)
+    p.add_argument("--max", type=int, dest="max_works", help="stop after N works")
+    p.add_argument("--title", default="Metascience report")
+
+    p = sub.add_parser("import", help="read WoS/Scopus/Dimensions/Lens exports + OpenAlex")
+    p.add_argument("files", nargs="+", help="exported files")
+    p.add_argument("--database", choices=["wos", "scopus", "dimensions", "lens"])
+    p.add_argument("--report", help="also write an HTML report to this file")
+    p.add_argument("-o", "--output", help="save the enriched table as CSV")
+
+    sub.add_parser("app", help="open the web interface (needs metascience[app])")
+    sub.add_parser("cite", help="how to cite metascience")
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "cite":
+        print(cite())
+        print()
+        print(cite("bibtex"))
+        return 0
+    if args.command == "app":
+        return _run_app()
     client = OpenAlexClient(api_key=args.api_key,
                             cache_dir=None if args.no_cache else args.cache_dir)
+    if args.command == "import":
+        works = enrich(read_exports(args.files, args.database), client=client)
+        print(f"{int(works['matched'].sum())} of {len(works)} records found in OpenAlex")
+        if args.report:
+            print(f"Report: {report(works, args.report)}")
+        if args.output:
+            print(f"Saved {args.output} and {save(works, args.output, index=False)}")
+        return 0
     scope = {"ror": args.ror, "years": args.years, "types": args.types,
              "exclude_paratext": not args.include_paratext, "client": client}
     if not any([args.ror, args.years, args.types]):
@@ -140,9 +193,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     elif args.command == "integrity":
         works = fetch_works(max_works=args.max_works, **scope)
         table = integrity_summary(works, by=args.by)
-    else:  # quality
+    elif args.command == "quality":
         works = fetch_works(max_works=args.max_works, **scope)
         table = quality_report(works)
+    elif args.command == "forensic":
+        works = fetch_works(max_works=args.max_works, include_abstracts=True, **scope)
+        table = forensic_screen(works)
+        table = table.assign(signals=table["signals"].str.join("; "))
+        print("Signals for human review, not findings of misconduct.", file=sys.stderr)
+    else:  # report
+        path = report(path=args.output or "metascience_report.html", title=args.title,
+                      max_works=args.max_works, **scope)
+        print(f"Report: {path}")
+        return 0
 
     if args.output:
         meta = save(table, args.output, index=args.command != "fetch")

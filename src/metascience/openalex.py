@@ -9,6 +9,7 @@ the ``OPENALEX_API_KEY`` environment variable.
 from __future__ import annotations
 
 import os
+import warnings
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,9 @@ from ._http import APIError, JSONClient, normalize_doi
 from .provenance import stamp
 
 API_URL = "https://api.openalex.org"
+
+#: Most results OpenAlex returns with basic (page-number) paging, used without a key.
+MAX_BASIC_PAGING = 10_000
 
 #: Fields requested from OpenAlex. Keeping the list short makes pages smaller.
 SELECT_FIELDS = (
@@ -37,6 +41,16 @@ SELECT_FIELDS = (
     "authorships",
     "funders",
     "cited_by_count",
+    "fwci",
+    "citation_normalized_percentile",
+    "apc_list",
+    "apc_paid",
+    "has_ai_disclosure",
+    "study_designs",
+    "sustainable_development_goals",
+    "primary_topic",
+    "countries_distinct_count",
+    "institutions_distinct_count",
 )
 
 #: Columns of the table returned by :func:`works_to_frame`, in order.
@@ -57,6 +71,29 @@ COLUMNS = (
     "n_authors_orcid",
     "has_funder",
     "cited_by_count",
+    "fwci",
+    "citation_percentile",
+    "top_10_percent",
+    "top_1_percent",
+    "apc_list_usd",
+    "apc_paid_usd",
+    "has_ai_disclosure",
+    "study_designs",
+    "sdgs",
+    "topic",
+    "subfield",
+    "field",
+    "domain",
+    "n_countries",
+    "n_institutions",
+    "source_id",
+    "source_in_doaj",
+    "source_is_core",
+    "source_suspected_hijacked",
+    "author_ids",
+    "institution_ids",
+    "countries",
+    "max_affiliations_per_author",
 )
 
 
@@ -95,7 +132,16 @@ class OpenAlexClient(JSONClient):
 
     def get(self, endpoint: str, params: dict[str, Any]) -> dict[str, Any]:
         """GET one OpenAlex page."""
-        data = self.get_json(endpoint, params, private_params={"api_key": self.api_key})
+        try:
+            data = self.get_json(endpoint, params, private_params={"api_key": self.api_key})
+        except OpenAlexError as exc:
+            if "HTTP 401" in str(exc) or "HTTP 403" in str(exc):
+                raise OpenAlexError(
+                    "OpenAlex refused the request because it needs an API key (or the key "
+                    "is not valid). Get a free key at https://openalex.org/settings/api and "
+                    "pass api_key=... or set OPENALEX_API_KEY. Details: " + str(exc)[:300]
+                ) from exc
+            raise
         assert data is not None
         self.last_meta = data.get("meta", {}) or {}
         return data
@@ -106,37 +152,82 @@ class OpenAlexClient(JSONClient):
         per_page: int = 200,
         max_works: int | None = None,
         select: Iterable[str] = SELECT_FIELDS,
+        sample: int | None = None,
+        seed: int = 42,
     ) -> Iterator[dict[str, Any]]:
-        """Yield raw work records matching ``filters`` using cursor paging."""
+        """Yield raw work records matching ``filters``.
+
+        ``sample`` asks OpenAlex for a reproducible random sample of that many
+        works (with ``seed``; at most 10,000).
+
+        With an API key, cursor paging is used and there is no limit. Without
+        one, OpenAlex only allows basic paging, which stops at
+        :data:`MAX_BASIC_PAGING` results; a warning says so when results are
+        left out.
+        """
         params: dict[str, Any] = {
             "filter": build_filter(filters),
             "select": ",".join(select),
             "per-page": per_page,
-            "cursor": "*",
         }
-        yielded = 0
+        if sample is not None:
+            if not 1 <= sample <= MAX_BASIC_PAGING:
+                raise ValueError(f"sample must be between 1 and {MAX_BASIC_PAGING:,}.")
+            params.update({"sample": sample, "seed": seed})
+        use_cursor = bool(self.api_key) and sample is None
+        if use_cursor:
+            params["cursor"] = "*"
+        else:
+            params["page"] = 1
+        yielded = seen = 0
         while True:
             page = self.get("works", params)
             results = page.get("results", [])
+            seen += len(results)
             for work in results:
                 yield work
                 yielded += 1
                 if max_works is not None and yielded >= max_works:
                     return
-            cursor = page.get("meta", {}).get("next_cursor")
-            if not results or not cursor:
+            meta = page.get("meta", {}) or {}
+            if not results:
                 return
-            params = {**params, "cursor": cursor}
+            if use_cursor:
+                cursor = meta.get("next_cursor")
+                if not cursor:
+                    return
+                params = {**params, "cursor": cursor}
+            else:
+                total = meta.get("count") or 0
+                if seen >= total:
+                    return
+                if params["page"] * per_page >= MAX_BASIC_PAGING:
+                    warnings.warn(
+                        f"OpenAlex matched {total:,} works but, without an API key, only the "
+                        f"first {MAX_BASIC_PAGING:,} can be downloaded. Get a free key at "
+                        "https://openalex.org/settings/api and set OPENALEX_API_KEY.",
+                        UserWarning, stacklevel=3)
+                    return
+                params = {**params, "page": params["page"] + 1}
 
-    def group_counts(self, filters: dict[str, Any], group_by: str) -> pd.Series:
-        """Count works matching ``filters`` per value of ``group_by``, in one request."""
+    def group_counts(
+        self, filters: dict[str, Any], group_by: str, *, by_key: bool = False
+    ) -> pd.Series:
+        """Count works matching ``filters`` per value of ``group_by``, in one request.
+
+        The index holds display names, or OpenAlex keys (ids) with ``by_key=True``;
+        ``attrs["names"]`` maps keys to names and ``attrs["total"]`` is the total.
+        """
         page = self.get("works", {"filter": build_filter(filters), "group_by": group_by})
         groups = page.get("group_by", []) or []
+        label = "key" if by_key else "key_display_name"
         counts = pd.Series(
-            {str(g.get("key_display_name") or g.get("key")): int(g["count"]) for g in groups},
+            {str(g.get(label) or g.get("key")): int(g["count"]) for g in groups},
             dtype="int64",
         )
         counts.attrs["total"] = page.get("meta", {}).get("count")
+        counts.attrs["names"] = {short_id(str(g.get("key"))): g.get("key_display_name")
+                                 for g in groups}
         return counts
 
 
@@ -204,7 +295,10 @@ def fetch_works(
     filters: dict[str, Any] | None = None,
     exclude_paratext: bool = True,
     include_references: bool = False,
+    include_abstracts: bool = False,
     max_works: int | None = None,
+    sample: int | None = None,
+    seed: int = 42,
     client: OpenAlexClient | None = None,
 ) -> pd.DataFrame:
     """Download works from OpenAlex and return them as a flat table.
@@ -225,8 +319,17 @@ def fetch_works(
     include_references:
         Add a ``referenced_works`` column (list of OpenAlex ids), needed by
         :func:`metascience.cited_retracted`. Makes downloads larger.
+    include_abstracts:
+        Add an ``abstract`` column, rebuilt from OpenAlex's inverted index.
+        Needed by :func:`metascience.forensics.tortured_phrases`. Not every
+        work has an abstract in OpenAlex.
     max_works:
-        Stop after this many works (handy for quick looks).
+        Stop after this many works (handy for quick looks). OpenAlex returns
+        the most cited works first, so a capped download is **not** a
+        representative sample: use ``sample`` for that.
+    sample, seed:
+        Download a reproducible random sample of ``sample`` works (at most
+        10,000). The same ``seed`` gives the same sample.
 
     Returns
     -------
@@ -236,15 +339,20 @@ def fetch_works(
     """
     all_filters = make_filters(ror, years, types, filters, exclude_paratext)
     client = client or OpenAlexClient()
-    select = SELECT_FIELDS + (("referenced_works",) if include_references else ())
+    select = (SELECT_FIELDS + (("referenced_works",) if include_references else ())
+              + (("abstract_inverted_index",) if include_abstracts else ()))
     works = works_to_frame(
-        client.iter_works(all_filters, max_works=max_works, select=select),
+        client.iter_works(all_filters, max_works=max_works, select=select, sample=sample,
+                          seed=seed),
         include_references=include_references,
+        include_abstracts=include_abstracts,
     )
     return stamp(
         works,
         source="OpenAlex",
-        query={"filter": build_filter(all_filters), "max_works": max_works},
+        query={"filter": build_filter(all_filters), "max_works": max_works,
+               "sample": sample, "seed": seed if sample else None,
+               "order": "random sample" if sample else "OpenAlex default (most cited first)"},
         retrieved=client.last_retrieved,
         total_results=client.last_meta.get("count"),
     )
@@ -279,11 +387,14 @@ def count_works(
 
 
 def works_to_frame(
-    works: Iterable[dict[str, Any]], include_references: bool = False
+    works: Iterable[dict[str, Any]],
+    include_references: bool = False,
+    include_abstracts: bool = False,
 ) -> pd.DataFrame:
     """Flatten raw OpenAlex work records into a :class:`pandas.DataFrame`."""
-    rows = [_flatten(w, include_references) for w in works]
-    columns = list(COLUMNS) + (["referenced_works"] if include_references else [])
+    rows = [_flatten(w, include_references, include_abstracts) for w in works]
+    columns = (list(COLUMNS) + (["referenced_works"] if include_references else [])
+               + (["abstract"] if include_abstracts else []))
     frame = pd.DataFrame(rows, columns=columns)
     if not frame.empty:
         frame = frame.drop_duplicates("openalex_id").reset_index(drop=True)
@@ -297,6 +408,19 @@ def works_to_frame(
             "n_authors": "Int64",
             "n_authors_orcid": "Int64",
             "cited_by_count": "Int64",
+            "fwci": "Float64",
+            "citation_percentile": "Float64",
+            "top_10_percent": "boolean",
+            "top_1_percent": "boolean",
+            "apc_list_usd": "Float64",
+            "apc_paid_usd": "Float64",
+            "has_ai_disclosure": "boolean",
+            "n_countries": "Int64",
+            "n_institutions": "Int64",
+            "source_in_doaj": "boolean",
+            "source_is_core": "boolean",
+            "source_suspected_hijacked": "boolean",
+            "max_affiliations_per_author": "Int64",
         }
     )
 
@@ -308,12 +432,37 @@ def short_id(openalex_id: str | None) -> str | None:
     return openalex_id.removeprefix("https://openalex.org/")
 
 
-def _flatten(work: dict[str, Any], include_references: bool = False) -> dict[str, Any]:
+def _usd(value: Any) -> float | None:
+    return (value or {}).get("value_usd") if isinstance(value, dict) else None
+
+
+def _names(items: Any) -> list[str]:
+    return [i.get("display_name") for i in items or [] if i.get("display_name")]
+
+
+def _name(value: Any) -> str | None:
+    return value.get("display_name") if isinstance(value, dict) else value
+
+
+def abstract_from_index(index: dict[str, list[int]] | None) -> str | None:
+    """Rebuild an abstract from OpenAlex's ``abstract_inverted_index``."""
+    if not index:
+        return None
+    positions = [(pos, word) for word, poss in index.items() for pos in poss]
+    return " ".join(word for _, word in sorted(positions))
+
+
+def _flatten(
+    work: dict[str, Any], include_references: bool = False, include_abstracts: bool = False
+) -> dict[str, Any]:
     oa = work.get("open_access") or {}
     best = work.get("best_oa_location") or {}
     primary = work.get("primary_location") or {}
-    source = (primary.get("source") or {}).get("display_name")
+    src = primary.get("source") or {}
+    source = src.get("display_name")
     authorships = work.get("authorships") or []
+    percentile = work.get("citation_normalized_percentile") or {}
+    topic = work.get("primary_topic") or {}
     row = {
         "openalex_id": short_id(work.get("id")),
         "doi": normalize_doi(work.get("doi")),
@@ -331,7 +480,35 @@ def _flatten(work: dict[str, Any], include_references: bool = False) -> dict[str
         "n_authors_orcid": sum(1 for a in authorships if (a.get("author") or {}).get("orcid")),
         "has_funder": bool(work.get("funders")),
         "cited_by_count": work.get("cited_by_count"),
+        "fwci": work.get("fwci"),
+        "citation_percentile": percentile.get("value"),
+        "top_10_percent": percentile.get("is_in_top_10_percent"),
+        "top_1_percent": percentile.get("is_in_top_1_percent"),
+        "apc_list_usd": _usd(work.get("apc_list")),
+        "apc_paid_usd": _usd(work.get("apc_paid")),
+        "has_ai_disclosure": work.get("has_ai_disclosure"),
+        "study_designs": _names(work.get("study_designs")),
+        "sdgs": _names(work.get("sustainable_development_goals")),
+        "topic": topic.get("display_name"),
+        "subfield": _name(topic.get("subfield")),
+        "field": _name(topic.get("field")),
+        "domain": _name(topic.get("domain")),
+        "n_countries": work.get("countries_distinct_count"),
+        "n_institutions": work.get("institutions_distinct_count"),
+        "source_id": short_id(src.get("id")),
+        "source_in_doaj": src.get("is_in_doaj"),
+        "source_is_core": src.get("is_core"),
+        "source_suspected_hijacked": src.get("is_suspected_hijacked"),
+        "author_ids": [short_id((a.get("author") or {}).get("id")) for a in authorships
+                       if (a.get("author") or {}).get("id")],
+        "institution_ids": sorted({short_id(i.get("id")) for a in authorships
+                                   for i in a.get("institutions") or [] if i.get("id")}),
+        "countries": sorted({c for a in authorships for c in a.get("countries") or []}),
+        "max_affiliations_per_author": max(
+            (len(a.get("institutions") or []) for a in authorships), default=0),
     }
     if include_references:
         row["referenced_works"] = [short_id(r) for r in work.get("referenced_works") or []]
+    if include_abstracts:
+        row["abstract"] = abstract_from_index(work.get("abstract_inverted_index"))
     return row
