@@ -1,3 +1,6 @@
+# Only GitHub Actions are updated here. The Python dependencies are lower
+# bounds (a library should not force users to upgrade), and CI already tests
+# against the newest releases on every push and every week (api-canary).
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -6,11 +9,4 @@ updates:
       interval: monthly
     groups:
       actions:
-        patterns: ["*"]
-  - package-ecosystem: pip
-    directory: /
-    schedule:
-      interval: monthly
-    groups:
-      python:
         patterns: ["*"]
