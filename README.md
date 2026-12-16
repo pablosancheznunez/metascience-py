@@ -1,21 +1,32 @@
 # metascience
 
-Indicators for **metascience** (research on research), built on open
-scholarly data.
+[![PyPI](https://img.shields.io/pypi/v/metascience)](https://pypi.org/project/metascience/)
+[![Python](https://img.shields.io/pypi/pyversions/metascience)](https://pypi.org/project/metascience/)
+[![tests](https://github.com/pablosancheznunez/metascience-py/actions/workflows/tests.yml/badge.svg)](https://github.com/pablosancheznunez/metascience-py/actions/workflows/tests.yml)
+[![docs](https://img.shields.io/badge/docs-online-blue)](https://pablosancheznunez.github.io/metascience-py/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-`metascience` downloads publication records from
-[OpenAlex](https://openalex.org) for an institution, a group or any other
-filter. It turns them into a tidy `pandas` table and computes indicators of
-**open access** and **research integrity**. Because it only uses open data
-sources, anyone can reproduce your analysis.
+Indicators for **metascience** (research on research), built only on open
+scholarly data: [OpenAlex](https://openalex.org),
+[Crossref](https://www.crossref.org) (including the Retraction Watch database)
+and [Unpaywall](https://unpaywall.org).
 
-> Status: alpha (0.1.0). The API may still change.
+- **Open access**: status breakdown, OA rate with confidence intervals,
+  licences, and benchmarks against countries or the whole of OpenAlex.
+- **Research integrity**: retractions, ORCID coverage, declared funding.
+- **Retracted literature**: which references point to retracted work, and
+  whether they were cited *after* the retraction (with Crossref dates).
+- **Data quality**: checks to run before trusting any indicator, and an
+  OpenAlex vs Unpaywall agreement table.
+- **Reproducibility**: every table records its source, exact query, retrieval
+  time and package version. `save()` writes the record next to the CSV.
+
+> Status: alpha. The API may still change.
 
 ## Install
 
 ```bash
-pip install metascience            # once released on PyPI
-pip install -e ".[dev]"            # from a local clone, for development
+pip install metascience
 ```
 
 ## Quick start
@@ -23,76 +34,66 @@ pip install -e ".[dev]"            # from a local clone, for development
 ```python
 import metascience as ms
 
-# All articles of an institution (by ROR id) published 2020-2024
+# Cheap: counts straight from OpenAlex, one request per group
+ms.benchmark_oa(
+    {
+        "My university": {"ror": "0xxxxxxxx"},
+        "Spain": {"filters": {"authorships.institutions.country_code": "ES"}},
+        "World": {},
+    },
+    years=2024,
+    types="article",
+)
+
+# Detailed: download the works
 works = ms.fetch_works(ror="0xxxxxxxx", years=(2020, 2024), types="article")
+ms.quality_report(works)
+ms.oa_rate(works, by="year", ci=True)
+ms.integrity_summary(works, by="year")
 
-ms.oa_breakdown(works, by="year")     # share of diamond/gold/hybrid/green/bronze/closed
-ms.oa_rate(works, by="year")          # share open in any form
-ms.license_breakdown(works)           # CC-BY, CC-BY-NC, no licence...
+# Citations to retracted work
+works = ms.fetch_works(ror="0xxxxxxxx", years=2024, include_references=True)
+cited = ms.citations_after_retraction(ms.cited_retracted(works))
 
-ms.integrity_summary(works, by="year")  # retractions, ORCID coverage, funder declared
-ms.retracted(works)                     # the retracted works themselves
+# Keep the provenance
+ms.save(works, "works.csv")          # + works.provenance.json
 ```
 
-Any [OpenAlex filter](https://docs.openalex.org/api-entities/works/filter-works)
-can be passed through `filters=`:
-
-```python
-ms.fetch_works(filters={"authorships.author.id": "A5000000000"}, years=(2015, 2024))
-```
-
-### The `works` table
-
-| column | meaning |
-|---|---|
-| `openalex_id`, `doi`, `title`, `year`, `type`, `language`, `source` | bibliographic data |
-| `is_oa`, `oa_status` | open access flag and status (`diamond`, `gold`, `hybrid`, `green`, `bronze`, `closed`) |
-| `license` | licence of the best open copy |
-| `is_retracted` | retraction flag (Crossref / Retraction Watch via OpenAlex) |
-| `n_authors`, `n_authors_orcid` | authorships, and how many carry an ORCID |
-| `has_funder` | at least one funder declared |
-| `cited_by_count` | citations in OpenAlex |
-
-## OpenAlex API key
-
-OpenAlex requests without a key share one small daily budget per IP address. For
-real work, get a free personal key at <https://openalex.org/settings/api> and
-either pass it or set an environment variable:
-
-```python
-client = ms.OpenAlexClient(api_key="...")
-works = ms.fetch_works(ror="0xxxxxxxx", years=2024, client=client)
-```
+Or from the command line:
 
 ```bash
-export OPENALEX_API_KEY=...        # PowerShell: $env:OPENALEX_API_KEY = "..."
+metascience benchmark --ror 0xxxxxxxx --country ES --world --years 2024 --type article
+metascience integrity --ror 0xxxxxxxx --years 2020-2024 --by year
 ```
 
-Downloaded pages are cached in `.metascience_cache/`, so running the same query
-again costs nothing. The key is never written to the cache. Use
-`OpenAlexClient(cache_dir=None)` to turn caching off.
+The [documentation](https://pablosancheznunez.github.io/metascience-py/) has a
+tutorial, the methods and their caveats, and the full API reference.
+
+## API keys
+
+- **OpenAlex**: without a key, requests share a small daily budget per IP
+  address. Get a free key at <https://openalex.org/settings/api> and set
+  `OPENALEX_API_KEY`.
+- **Crossref**: optional e-mail for the polite pool, in `CROSSREF_MAILTO`.
+- **Unpaywall**: e-mail required, in `UNPAYWALL_EMAIL` or `email=`.
+
+Keys and e-mail addresses are sent to the API but never written to the cache.
 
 ## Caveats
 
-- Indicators are only as good as the source metadata. Affiliation, OA status and
-  retraction flags in OpenAlex have known gaps, so check important cases at the source.
+- Indicators are only as good as the source metadata, so run `quality_report` first.
 - A retraction flag is a signal, not a verdict about the authors.
 
-## Roadmap
+See [Methods and caveats](https://pablosancheznunez.github.io/metascience-py/methods/).
 
-- Citations to retracted works.
-- Self-citation and journal-level warning signals.
-- Data and code availability statements.
-- More sources (Crossref, Unpaywall, ORCID).
+## Citing
 
-## Development
+If you use `metascience` in research, please cite it. See
+[CITATION.cff](CITATION.cff) or use GitHub's "Cite this repository" button.
 
-```bash
-python -m venv .venv && .venv/Scripts/activate   # or source .venv/bin/activate
-pip install -e ".[dev]"
-pytest -m "not live"     # offline tests
-pytest -m live           # one small call to the real OpenAlex API
-```
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

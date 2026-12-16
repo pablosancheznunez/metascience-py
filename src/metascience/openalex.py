@@ -8,16 +8,16 @@ the ``OPENALEX_API_KEY`` environment variable.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import os
-import time
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 import requests
+
+from ._http import APIError, JSONClient, normalize_doi
+from .provenance import stamp
 
 API_URL = "https://api.openalex.org"
 
@@ -33,6 +33,7 @@ SELECT_FIELDS = (
     "best_oa_location",
     "primary_location",
     "is_retracted",
+    "is_paratext",
     "authorships",
     "funders",
     "cited_by_count",
@@ -51,6 +52,7 @@ COLUMNS = (
     "oa_status",
     "license",
     "is_retracted",
+    "is_paratext",
     "n_authors",
     "n_authors_orcid",
     "has_funder",
@@ -58,86 +60,57 @@ COLUMNS = (
 )
 
 
-class OpenAlexError(RuntimeError):
+class OpenAlexError(APIError):
     """Raised when OpenAlex keeps failing or answers with an error."""
 
 
-class OpenAlexClient:
-    """Small OpenAlex client with cursor paging, retries and a disk cache.
+class OpenAlexClient(JSONClient):
+    """OpenAlex client with cursor paging, retries and a disk cache.
 
     Parameters
     ----------
     api_key:
-        OpenAlex API key. Defaults to the ``OPENALEX_API_KEY`` environment variable.
-    cache_dir:
-        Folder where raw pages are stored as JSON. ``None`` turns caching off.
-    max_retries:
-        Attempts per page for timeouts, 429 and 5xx answers.
-    session:
-        Optional :class:`requests.Session` (useful in tests).
+        OpenAlex API key. Defaults to the ``OPENALEX_API_KEY`` environment
+        variable. It is sent with each request but never cached.
+    cache_dir, max_age, max_retries, timeout, session:
+        See :class:`metascience._http.JSONClient`.
     """
+
+    base_url = API_URL
+    error_class = OpenAlexError
 
     def __init__(
         self,
         api_key: str | None = None,
         cache_dir: str | Path | None = ".metascience_cache",
+        max_age: float | None = None,
         max_retries: int = 5,
         timeout: float = 30.0,
         session: requests.Session | None = None,
     ) -> None:
-        self.api_key = api_key or os.environ.get("OPENALEX_API_KEY")
-        self.cache_dir = Path(cache_dir) if cache_dir is not None else None
-        self.max_retries = max_retries
-        self.timeout = timeout
-        self.session = session or requests.Session()
-        self.session.headers.setdefault("User-Agent", "metascience-python")
-
-    # -- low level ---------------------------------------------------------
-
-    def _cache_path(self, endpoint: str, params: dict[str, Any]) -> Path | None:
-        if self.cache_dir is None:
-            return None
-        key = json.dumps([endpoint, sorted(params.items())], default=str)
-        digest = hashlib.sha256(key.encode("utf-8")).hexdigest()[:32]
-        return self.cache_dir / f"{digest}.json"
+        super().__init__(cache_dir, max_age, max_retries, timeout, session)
+        self.api_key = api_key if api_key is not None else os.environ.get("OPENALEX_API_KEY")
+        #: ``meta`` block of the last page read (includes the total ``count``).
+        self.last_meta: dict[str, Any] = {}
 
     def get(self, endpoint: str, params: dict[str, Any]) -> dict[str, Any]:
-        """GET one page. The API key is never written to the cache key."""
-        cache_path = self._cache_path(endpoint, params)
-        if cache_path is not None and cache_path.exists():
-            return json.loads(cache_path.read_text(encoding="utf-8"))
-
-        query = dict(params)
-        if self.api_key:
-            query["api_key"] = self.api_key
-
-        url = f"{API_URL}/{endpoint.lstrip('/')}"
-        last_error: str = ""
-        for attempt in range(self.max_retries):
-            try:
-                response = self.session.get(url, params=query, timeout=self.timeout)
-            except requests.RequestException as exc:
-                last_error = str(exc)
-            else:
-                if response.status_code == 200:
-                    data = response.json()
-                    if cache_path is not None:
-                        cache_path.parent.mkdir(parents=True, exist_ok=True)
-                        cache_path.write_text(json.dumps(data), encoding="utf-8")
-                    return data
-                last_error = f"HTTP {response.status_code}: {response.text[:300]}"
-                if response.status_code not in (429, 500, 502, 503, 504):
-                    break
-            time.sleep(min(2**attempt, 30))
-        raise OpenAlexError(f"OpenAlex request failed ({url}): {last_error}")
+        """GET one OpenAlex page."""
+        data = self.get_json(endpoint, params, private_params={"api_key": self.api_key})
+        assert data is not None
+        self.last_meta = data.get("meta", {}) or {}
+        return data
 
     def iter_works(
-        self, filters: dict[str, Any], per_page: int = 200, max_works: int | None = None
+        self,
+        filters: dict[str, Any],
+        per_page: int = 200,
+        max_works: int | None = None,
+        select: Iterable[str] = SELECT_FIELDS,
     ) -> Iterator[dict[str, Any]]:
         """Yield raw work records matching ``filters`` using cursor paging."""
         params: dict[str, Any] = {
             "filter": build_filter(filters),
-            "select": ",".join(SELECT_FIELDS),
+            "select": ",".join(select),
             "per-page": per_page,
             "cursor": "*",
         }
@@ -154,6 +127,17 @@ class OpenAlexClient:
             if not results or not cursor:
                 return
             params = {**params, "cursor": cursor}
+
+    def group_counts(self, filters: dict[str, Any], group_by: str) -> pd.Series:
+        """Count works matching ``filters`` per value of ``group_by``, in one request."""
+        page = self.get("works", {"filter": build_filter(filters), "group_by": group_by})
+        groups = page.get("group_by", []) or []
+        counts = pd.Series(
+            {str(g.get("key_display_name") or g.get("key")): int(g["count"]) for g in groups},
+            dtype="int64",
+        )
+        counts.attrs["total"] = page.get("meta", {}).get("count")
+        return counts
 
 
 # -- helpers ---------------------------------------------------------------
@@ -187,12 +171,39 @@ def normalize_ror(ror: str) -> str:
     return f"https://ror.org/{ror.removeprefix('ror.org/')}"
 
 
+def make_filters(
+    ror: str | list[str] | None = None,
+    years: int | tuple[int, int] | None = None,
+    types: str | list[str] | None = None,
+    filters: dict[str, Any] | None = None,
+    exclude_paratext: bool = True,
+) -> dict[str, Any]:
+    """Build the OpenAlex filter dictionary used by every query of this package."""
+    out: dict[str, Any] = {}
+    if ror is not None:
+        rors = [ror] if isinstance(ror, str) else list(ror)
+        out["authorships.institutions.ror"] = [normalize_ror(r) for r in rors]
+    if years is not None:
+        out["publication_year"] = tuple(years) if isinstance(years, list) else years
+    if types is not None:
+        out["type"] = [types] if isinstance(types, str) else list(types)
+    if filters:
+        out.update(filters)
+    if not out:
+        raise ValueError("Give at least one of ror, years, types or filters.")
+    if exclude_paratext:
+        out.setdefault("is_paratext", False)
+    return out
+
+
 def fetch_works(
     ror: str | list[str] | None = None,
     years: int | tuple[int, int] | None = None,
     *,
     types: str | list[str] | None = None,
     filters: dict[str, Any] | None = None,
+    exclude_paratext: bool = True,
+    include_references: bool = False,
     max_works: int | None = None,
     client: OpenAlexClient | None = None,
 ) -> pd.DataFrame:
@@ -208,35 +219,72 @@ def fetch_works(
         OpenAlex work type(s), e.g. ``"article"``.
     filters:
         Any extra OpenAlex filters, e.g. ``{"authorships.author.id": "A123"}``.
+    exclude_paratext:
+        Leave out paratext (covers, tables of contents, front matter), which
+        would otherwise distort the indicators. On by default.
+    include_references:
+        Add a ``referenced_works`` column (list of OpenAlex ids), needed by
+        :func:`metascience.cited_retracted`. Makes downloads larger.
     max_works:
         Stop after this many works (handy for quick looks).
 
     Returns
     -------
     pandas.DataFrame
-        One row per work, with the columns in :data:`COLUMNS`.
+        One row per work, with the columns in :data:`COLUMNS`. ``df.attrs``
+        records how the table was made (see :func:`metascience.provenance`).
     """
-    all_filters: dict[str, Any] = {}
-    if ror is not None:
-        rors = [ror] if isinstance(ror, str) else list(ror)
-        all_filters["authorships.institutions.ror"] = [normalize_ror(r) for r in rors]
-    if years is not None:
-        all_filters["publication_year"] = years
-    if types is not None:
-        all_filters["type"] = [types] if isinstance(types, str) else list(types)
-    if filters:
-        all_filters.update(filters)
-    if not all_filters:
-        raise ValueError("Give at least one of ror, years, types or filters.")
-
+    all_filters = make_filters(ror, years, types, filters, exclude_paratext)
     client = client or OpenAlexClient()
-    return works_to_frame(client.iter_works(all_filters, max_works=max_works))
+    select = SELECT_FIELDS + (("referenced_works",) if include_references else ())
+    works = works_to_frame(
+        client.iter_works(all_filters, max_works=max_works, select=select),
+        include_references=include_references,
+    )
+    return stamp(
+        works,
+        source="OpenAlex",
+        query={"filter": build_filter(all_filters), "max_works": max_works},
+        retrieved=client.last_retrieved,
+        total_results=client.last_meta.get("count"),
+    )
 
 
-def works_to_frame(works: Any) -> pd.DataFrame:
+def count_works(
+    group_by: str,
+    ror: str | list[str] | None = None,
+    years: int | tuple[int, int] | None = None,
+    *,
+    types: str | list[str] | None = None,
+    filters: dict[str, Any] | None = None,
+    exclude_paratext: bool = True,
+    client: OpenAlexClient | None = None,
+) -> pd.Series:
+    """Count works per value of any OpenAlex field without downloading them.
+
+    One request, whatever the number of works. For example
+    ``count_works("open_access.oa_status", ror=..., years=2024)``.
+    """
+    all_filters = make_filters(ror, years, types, filters, exclude_paratext)
+    client = client or OpenAlexClient()
+    counts = client.group_counts(all_filters, group_by)
+    total = counts.attrs.get("total")
+    return stamp(
+        counts,
+        source="OpenAlex",
+        query={"filter": build_filter(all_filters), "group_by": group_by},
+        retrieved=client.last_retrieved,
+        total_results=total,
+    )
+
+
+def works_to_frame(
+    works: Iterable[dict[str, Any]], include_references: bool = False
+) -> pd.DataFrame:
     """Flatten raw OpenAlex work records into a :class:`pandas.DataFrame`."""
-    rows = [_flatten(w) for w in works]
-    frame = pd.DataFrame(rows, columns=list(COLUMNS))
+    rows = [_flatten(w, include_references) for w in works]
+    columns = list(COLUMNS) + (["referenced_works"] if include_references else [])
+    frame = pd.DataFrame(rows, columns=columns)
     if not frame.empty:
         frame = frame.drop_duplicates("openalex_id").reset_index(drop=True)
     return frame.astype(
@@ -244,6 +292,7 @@ def works_to_frame(works: Any) -> pd.DataFrame:
             "year": "Int64",
             "is_oa": "boolean",
             "is_retracted": "boolean",
+            "is_paratext": "boolean",
             "has_funder": "boolean",
             "n_authors": "Int64",
             "n_authors_orcid": "Int64",
@@ -252,18 +301,22 @@ def works_to_frame(works: Any) -> pd.DataFrame:
     )
 
 
-def _flatten(work: dict[str, Any]) -> dict[str, Any]:
+def short_id(openalex_id: str | None) -> str | None:
+    """``https://openalex.org/W123`` -> ``W123``."""
+    if not openalex_id:
+        return None
+    return openalex_id.removeprefix("https://openalex.org/")
+
+
+def _flatten(work: dict[str, Any], include_references: bool = False) -> dict[str, Any]:
     oa = work.get("open_access") or {}
     best = work.get("best_oa_location") or {}
     primary = work.get("primary_location") or {}
     source = (primary.get("source") or {}).get("display_name")
     authorships = work.get("authorships") or []
-    doi = work.get("doi")
-    if doi:
-        doi = doi.removeprefix("https://doi.org/").lower()
-    return {
-        "openalex_id": (work.get("id") or "").removeprefix("https://openalex.org/") or None,
-        "doi": doi,
+    row = {
+        "openalex_id": short_id(work.get("id")),
+        "doi": normalize_doi(work.get("doi")),
         "title": work.get("title"),
         "year": work.get("publication_year"),
         "type": work.get("type"),
@@ -273,8 +326,12 @@ def _flatten(work: dict[str, Any]) -> dict[str, Any]:
         "oa_status": oa.get("oa_status") or "unknown",
         "license": best.get("license"),
         "is_retracted": work.get("is_retracted"),
+        "is_paratext": work.get("is_paratext"),
         "n_authors": len(authorships),
         "n_authors_orcid": sum(1 for a in authorships if (a.get("author") or {}).get("orcid")),
         "has_funder": bool(work.get("funders")),
         "cited_by_count": work.get("cited_by_count"),
     }
+    if include_references:
+        row["referenced_works"] = [short_id(r) for r in work.get("referenced_works") or []]
+    return row

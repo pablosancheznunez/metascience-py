@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -15,31 +16,55 @@ def load_pages() -> list[dict]:
 
 
 class FakeResponse:
-    def __init__(self, payload: dict | None = None, status_code: int = 200) -> None:
+    def __init__(self, payload: dict | None = None, status_code: int = 200,
+                 headers: dict | None = None) -> None:
         self._payload = payload or {}
         self.status_code = status_code
         self.text = json.dumps(self._payload)
+        self.headers = headers or {}
 
     def json(self) -> dict:
         return self._payload
 
 
-class FakeSession:
-    """Answers OpenAlex requests from recorded pages, keyed by cursor."""
+Handler = Callable[[str, dict], "FakeResponse | dict"]
 
-    def __init__(self, pages: list[dict], fail_first: int = 0, status: int = 503) -> None:
-        self.pages = {p["_cursor"]: p for p in pages}
+
+class FakeSession:
+    """Answers requests with a handler(url, params) -> payload or FakeResponse.
+
+    ``fail_first`` makes the first N calls answer ``status`` (to test retries).
+    """
+
+    def __init__(self, handler: Handler, fail_first: int = 0, status: int = 503) -> None:
+        self.handler = handler
         self.headers: dict[str, str] = {}
         self.calls: list[dict] = []
         self.fail_first = fail_first
         self.status = status
 
     def get(self, url, params=None, timeout=None):
-        self.calls.append({"url": url, "params": dict(params or {})})
+        params = dict(params or {})
+        self.calls.append({"url": url, "params": params})
         if self.fail_first > 0:
             self.fail_first -= 1
             return FakeResponse({"error": "busy"}, status_code=self.status)
-        return FakeResponse(self.pages[params["cursor"]])
+        answer = self.handler(url, params)
+        return answer if isinstance(answer, FakeResponse) else FakeResponse(answer)
+
+
+def works_handler(pages: list[dict]) -> Handler:
+    by_cursor = {p["_cursor"]: p for p in pages}
+
+    def handler(url: str, params: dict):
+        return by_cursor[params["cursor"]]
+
+    return handler
+
+
+@pytest.fixture(autouse=True)
+def no_sleep(monkeypatch):
+    monkeypatch.setattr("metascience._http.time.sleep", lambda s: None)
 
 
 @pytest.fixture
@@ -49,7 +74,7 @@ def pages() -> list[dict]:
 
 @pytest.fixture
 def client(pages) -> OpenAlexClient:
-    return OpenAlexClient(cache_dir=None, session=FakeSession(pages), api_key="")
+    return OpenAlexClient(cache_dir=None, session=FakeSession(works_handler(pages)), api_key="")
 
 
 @pytest.fixture

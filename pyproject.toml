@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "metascience"
 dynamic = ["version"]
-description = "Metascience indicators (open access, research integrity) from open scholarly data sources such as OpenAlex."
+description = "Metascience indicators (open access, research integrity, retractions) from open scholarly data: OpenAlex, Crossref and Unpaywall."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -21,6 +21,9 @@ keywords = [
     "retractions",
     "bibliometrics",
     "openalex",
+    "crossref",
+    "unpaywall",
+    "retraction-watch",
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -30,16 +33,23 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Information Analysis",
 ]
 dependencies = [
+    "numpy>=1.23",
     "pandas>=2.0",
     "requests>=2.28",
 ]
 
+[project.scripts]
+metascience = "metascience.cli:main"
+
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-cov", "ruff", "build"]
+docs = ["mkdocs-material>=9", "mkdocstrings[python]>=0.25"]
 
 [project.urls]
 Homepage = "https://github.com/pablosancheznunez/metascience-py"
+Documentation = "https://pablosancheznunez.github.io/metascience-py/"
 Issues = "https://github.com/pablosancheznunez/metascience-py/issues"
+Changelog = "https://github.com/pablosancheznunez/metascience-py/blob/main/CHANGELOG.md"
 
 [tool.hatch.version]
 path = "src/metascience/__init__.py"
@@ -50,7 +60,8 @@ packages = ["src/metascience"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
-markers = ["live: hits the real OpenAlex API (deselect with -m 'not live')"]
+markers = ["live: hits the real web APIs (deselect with -m 'not live')"]
+filterwarnings = ["error::FutureWarning"]
 
 [tool.ruff]
 line-length = 100

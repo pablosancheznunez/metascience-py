@@ -1,0 +1,41 @@
+site_name: metascience
+site_description: Metascience indicators from open scholarly data
+site_url: https://pablosancheznunez.github.io/metascience-py/
+repo_url: https://github.com/pablosancheznunez/metascience-py
+repo_name: pablosancheznunez/metascience-py
+theme:
+  name: material
+  features:
+    - content.code.copy
+    - navigation.sections
+  palette:
+    - scheme: default
+      toggle: {icon: material/brightness-7, name: Dark mode}
+    - scheme: slate
+      toggle: {icon: material/brightness-4, name: Light mode}
+nav:
+  - Home: index.md
+  - Tutorial: tutorial.md
+  - Methods and caveats: methods.md
+  - Command line: cli.md
+  - API reference: api.md
+  - Changelog: changelog.md
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: numpy
+            show_source: false
+            members_order: source
+markdown_extensions:
+  - admonition
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.snippets:
+      base_path: [.]
+      check_paths: true

@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "metascience: metascience indicators from open scholarly data"
+type: software
+authors:
+  - family-names: "Sánchez-Núñez"
+    given-names: "Pablo"
+license: MIT
+repository-code: "https://github.com/pablosancheznunez/metascience-py"
+url: "https://pablosancheznunez.github.io/metascience-py/"
+keywords:
+  - metascience
+  - meta-research
+  - open access
+  - research integrity
+  - retractions
+  - OpenAlex
+version: 0.2.0
