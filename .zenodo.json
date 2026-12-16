@@ -1,0 +1,22 @@
+{
+  "title": "metascience: metascience indicators from open scholarly data",
+  "description": "A Python package for metascience indicators built only on open scholarly data (OpenAlex, Crossref including Retraction Watch, and Unpaywall). It measures open access with confidence intervals and benchmarks, research integrity signals, and citations to retracted work, including whether they were made after the retraction. It checks data quality and records the provenance of every table so that analyses can be repeated.",
+  "upload_type": "software",
+  "license": "MIT",
+  "creators": [
+    {
+      "name": "Sánchez-Núñez, Pablo",
+      "orcid": "0000-0001-7845-9506"
+    }
+  ],
+  "keywords": [
+    "metascience",
+    "meta-research",
+    "open access",
+    "research integrity",
+    "retractions",
+    "OpenAlex",
+    "Crossref",
+    "Python"
+  ]
+}

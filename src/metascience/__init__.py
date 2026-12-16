@@ -1,6 +1,6 @@
 """metascience: indicators for research on research, built on open scholarly data."""
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 from .crossref import CrossrefClient, CrossrefError, retraction_dates, update_notices  # noqa: E402
 from .integrity import (  # noqa: E402

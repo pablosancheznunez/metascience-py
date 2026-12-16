@@ -1,13 +1,16 @@
 cff-version: 1.2.0
-message: "If you use this software, please cite it as below."
-title: "metascience: metascience indicators from open scholarly data"
+message: "If you use metascience, please cite it as below."
 type: software
+title: "metascience: metascience indicators from open scholarly data"
+version: 0.2.1
+date-released: 2026-12-16
 authors:
   - family-names: "Sánchez-Núñez"
     given-names: "Pablo"
-license: MIT
-repository-code: "https://github.com/pablosancheznunez/metascience-py"
+    orcid: "https://orcid.org/0000-0001-7845-9506"
 url: "https://pablosancheznunez.com/metascience-py/"
+repository-code: "https://github.com/pablosancheznunez/metascience-py"
+license: MIT
 keywords:
   - metascience
   - meta-research
@@ -15,4 +18,12 @@ keywords:
   - research integrity
   - retractions
   - OpenAlex
-version: 0.2.0
+  - Crossref
+  - Python
+abstract: >-
+  A Python package for metascience indicators built only on open scholarly
+  data (OpenAlex, Crossref including Retraction Watch, and Unpaywall). It
+  measures open access with confidence intervals and benchmarks, research
+  integrity signals, and citations to retracted work, including whether they
+  were made after the retraction. It checks data quality and records the
+  provenance of every table so that analyses can be repeated.

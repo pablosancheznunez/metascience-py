@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.1 (2026-12-16)
+
+- Citation metadata: ORCID in `CITATION.cff` and a `.zenodo.json` file, so that each release gets a DOI on Zenodo.
+
+## 0.2.0 (2026-12-16)
 
 ### New
 
