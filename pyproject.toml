@@ -56,6 +56,7 @@ Homepage = "https://github.com/pablosancheznunez/metascience-py"
 Documentation = "https://pablosancheznunez.com/metascience-py/"
 Issues = "https://github.com/pablosancheznunez/metascience-py/issues"
 Changelog = "https://github.com/pablosancheznunez/metascience-py/blob/main/CHANGELOG.md"
+"Author ORCID" = "https://orcid.org/0000-0001-7845-9506"
 
 [tool.hatch.version]
 path = "src/metascience/__init__.py"

@@ -6,6 +6,7 @@
 [![docs](https://img.shields.io/badge/docs-online-blue)](https://pablosancheznunez.com/metascience-py/)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25287026.svg)](https://doi.org/10.5281/zenodo.25287026)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![ORCID](https://img.shields.io/badge/ORCID-0000--0001--7845--9506-A6CE39?logo=orcid&logoColor=white)](https://orcid.org/0000-0001-7845-9506)
 
 Indicators for **metascience** (research on research) and **forensic
 scientometrics**, built only on open scholarly data: [OpenAlex](https://openalex.org),
@@ -114,6 +115,8 @@ Keys and e-mail addresses are sent to the API but never written to the cache.
 See [Methods and caveats](https://pablosancheznunez.com/metascience-py/methods/).
 
 ## Citing
+
+Author: Pablo Sánchez-Núñez ([ORCID 0000-0001-7845-9506](https://orcid.org/0000-0001-7845-9506)).
 
 If you use `metascience` in research, please cite it:
 
