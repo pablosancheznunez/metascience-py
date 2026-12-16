@@ -11,11 +11,6 @@ sources, anyone can reproduce your analysis.
 
 > Status: alpha (0.1.0). The API may still change.
 
-This is the Python side of the
-[metascience ecosystem](https://github.com/pablosancheznunez/metascience). That
-project is an R package that catalogues research assessment, integrity and
-reproducibility tools.
-
 ## Install
 
 ```bash
