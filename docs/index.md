@@ -53,3 +53,8 @@ metascience benchmark --ror 0xxxxxxxx --country ES --world --years 2024 --type a
 ```
 
 Continue with the [tutorial](tutorial.md).
+
+## Citing
+
+Sánchez-Núñez, P. (2026). *metascience: metascience indicators from open scholarly data*
+[Computer software]. Zenodo. <https://doi.org/10.5281/zenodo.25287026>

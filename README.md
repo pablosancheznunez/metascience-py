@@ -4,6 +4,7 @@
 [![Python](https://img.shields.io/pypi/pyversions/metascience)](https://pypi.org/project/metascience/)
 [![tests](https://github.com/pablosancheznunez/metascience-py/actions/workflows/tests.yml/badge.svg)](https://github.com/pablosancheznunez/metascience-py/actions/workflows/tests.yml)
 [![docs](https://img.shields.io/badge/docs-online-blue)](https://pablosancheznunez.com/metascience-py/)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25287026.svg)](https://doi.org/10.5281/zenodo.25287026)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 Indicators for **metascience** (research on research), built only on open
@@ -88,8 +89,15 @@ See [Methods and caveats](https://pablosancheznunez.com/metascience-py/methods/)
 
 ## Citing
 
-If you use `metascience` in research, please cite it. See
-[CITATION.cff](CITATION.cff) or use GitHub's "Cite this repository" button.
+If you use `metascience` in research, please cite it:
+
+> Sánchez-Núñez, P. (2026). *metascience: metascience indicators from open
+> scholarly data* [Computer software]. Zenodo.
+> https://doi.org/10.5281/zenodo.25287026
+
+That DOI always points to the latest version. Each release also has its own
+DOI on [Zenodo](https://doi.org/10.5281/zenodo.25287026). See also
+[CITATION.cff](CITATION.cff) or GitHub's "Cite this repository" button.
 
 ## Contributing
 
