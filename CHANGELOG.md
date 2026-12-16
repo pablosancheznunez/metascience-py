@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 (2026-12-16)
+
+- Author ORCID in the PyPI project links and the README. No code changes since 0.3.0.
+
 ## 0.3.0 (2026-12-16)
 
 ### New
