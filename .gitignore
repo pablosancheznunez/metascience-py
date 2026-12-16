@@ -10,3 +10,4 @@ dist/
 htmlcov/
 .metascience_cache/
 site/
+paper_pdf/
