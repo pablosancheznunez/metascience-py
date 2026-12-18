@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -70,7 +72,10 @@ def works_handler(pages: list[dict]) -> Handler:
 
 @pytest.fixture(autouse=True)
 def no_sleep(monkeypatch):
-    monkeypatch.setattr("metascience._http.time.sleep", lambda s: None)
+    # Only metascience's HTTP layer stops waiting: patching time.sleep itself would make
+    # every other waiter (Streamlit's test runner among them) spin and starve its threads.
+    fake = SimpleNamespace(time=time.time, sleep=lambda s: None)
+    monkeypatch.setattr("metascience._http.time", fake)
 
 
 @pytest.fixture

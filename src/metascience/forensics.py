@@ -101,7 +101,7 @@ def tortured_phrases(
 def hijacked_sources(works: pd.DataFrame) -> pd.DataFrame:
     """Works published in sources that OpenAlex flags as suspected hijacked journals."""
     _require(works, ["source_suspected_hijacked"])
-    out = works[works["source_suspected_hijacked"].fillna(False).astype(bool)]
+    out = works[works["source_suspected_hijacked"].astype(float).fillna(0).gt(0)]
     return inherit(out.reset_index(drop=True), works, "hijacked_sources()")
 
 

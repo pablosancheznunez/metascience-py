@@ -1,5 +1,5 @@
-"""Read exports from Web of Science, Scopus, Dimensions and The Lens, and
-complete them with OpenAlex.
+"""Read exports from Web of Science, Scopus, Dimensions, The Lens, PubMed and
+bibliometrix, complete them with OpenAlex, and hand data back to bibliometrix.
 
 Many studies start from a set of records exported from a bibliographic
 database. :func:`read_export` turns those files into one common table.
@@ -60,6 +60,27 @@ ALIASES: dict[str, dict[str, tuple[str, ...]]] = {
         "cited_by_count": ("citing works count", "scholarly citation count"),
         "record_id": ("lens id",),
     },
+    "pubmed": {
+        "doi": ("doi",),
+        "title": ("ti",),
+        "year": ("dp",),
+        "source": ("jt", "ta"),
+        "type": ("pt",),
+        "authors": ("au", "fau"),
+        "cited_by_count": (),
+        "record_id": ("pmid",),
+    },
+    # The data frame M of bibliometrix (R), saved with write.csv or writexl.
+    "bibliometrix": {
+        "doi": ("di",),
+        "title": ("ti",),
+        "year": ("py",),
+        "source": ("so",),
+        "type": ("dt",),
+        "authors": ("au",),
+        "cited_by_count": ("tc",),
+        "record_id": ("ut", "sr"),
+    },
     "wos": {
         "doi": ("di",),
         "title": ("ti",),
@@ -80,15 +101,26 @@ def read_export(path: str | Path, database: str | None = None) -> pd.DataFrame:
     ----------
     path:
         The exported file: Web of Science plain text or tab-delimited,
-        Scopus CSV, Dimensions CSV or Lens CSV.
+        Scopus CSV, Dimensions CSV, Lens CSV, PubMed (MEDLINE format,
+        ``.nbib`` or ``.txt``) or the bibliometrix data frame saved as CSV or
+        Excel.
     database:
-        ``"wos"``, ``"scopus"``, ``"dimensions"`` or ``"lens"``. Detected
-        from the file when omitted.
+        ``"wos"``, ``"scopus"``, ``"dimensions"``, ``"lens"``, ``"pubmed"``
+        or ``"bibliometrix"``. Detected from the file when omitted.
     """
     path = Path(path)
+    if path.suffix.lower() in (".xlsx", ".xls"):
+        raw = pd.read_excel(path, dtype=str)
+        is_m = {"au", "ti", "py"} <= _lower(raw.columns)
+        database = database or ("bibliometrix" if is_m else "scopus")
+        out = _normalise(raw, database)
+        return stamp(out, source=f"{database} export", query={"file": path.name},
+                     n_records=len(out))
     text = path.read_text(encoding="utf-8-sig", errors="replace")
     database = database or detect_database(text)
-    if database == "wos" and _is_wos_plaintext(text):
+    if database == "pubmed":
+        raw = _read_medline(text)
+    elif database == "wos" and _is_wos_plaintext(text):
         raw = _read_wos_plaintext(text)
     elif database == "wos":
         raw = pd.read_csv(io.StringIO(text), sep="\t", dtype=str, quoting=csv.QUOTE_NONE,
@@ -100,6 +132,68 @@ def read_export(path: str | Path, database: str | None = None) -> pd.DataFrame:
     out = _normalise(raw, database)
     return stamp(out, source=f"{database} export", query={"file": path.name},
                  n_records=len(out))
+
+
+def read_pubmed(path: str | Path) -> pd.DataFrame:
+    """Read a PubMed export in MEDLINE format (*Save > Format: PubMed*, ``.nbib`` or ``.txt``)."""
+    return read_export(path, "pubmed")
+
+
+def read_bibliometrix(path: str | Path) -> pd.DataFrame:
+    """Read the data frame ``M`` of bibliometrix, saved from R as CSV or Excel.
+
+    In R: ``write.csv(M, "M.csv", row.names = FALSE)`` or
+    ``writexl::write_xlsx(M, "M.xlsx")``. Then complete it with
+    :func:`enrich` to compute every indicator of this package.
+    """
+    return read_export(path, "bibliometrix")
+
+
+def to_bibliometrix(works: pd.DataFrame) -> pd.DataFrame:
+    """Return OpenAlex works as a bibliometrix data frame (WoS field tags).
+
+    Save it with ``to_csv(..., index=False)`` and, in R,
+    ``M <- read.csv("M.csv")`` gives a table that ``biblioAnalysis(M)``,
+    ``conceptualStructure`` and biblioshiny's analyses accept. Lists are
+    joined with ``";"``; references (``CR``) are OpenAlex ids.
+    """
+
+    def joined(column: str, upper: bool = False) -> pd.Series:
+        if column not in works:
+            return pd.Series("", index=works.index)
+        values = works[column].map(lambda v: ";".join(str(x) for x in v) if isinstance(v, (list, tuple)) else ("" if v is None or v != v else str(v)))  # noqa: E501
+        return values.str.upper() if upper else values
+
+    def short(names: Any) -> str:
+        out = []
+        for name in names if isinstance(names, (list, tuple)) else []:
+            parts = str(name).split()
+            if parts:
+                out.append((parts[-1] + " " + "".join(p[0] for p in parts[:-1])).strip().upper())
+        return ";".join(out)
+
+    def col(name: str) -> pd.Series:
+        return works[name] if name in works else pd.Series(None, index=works.index)
+
+    m = pd.DataFrame(index=works.index)
+    m["AU"] = col("author_names").map(short)
+    m["AF"] = joined("author_names", upper=True)
+    m["TI"] = col("title").fillna("").astype(str).str.upper()
+    m["SO"] = col("source").fillna("").astype(str).str.upper()
+    m["PY"] = col("year")
+    m["DI"] = col("doi").fillna("").astype(str).str.replace("https://doi.org/", "", regex=False)
+    m["TC"] = col("cited_by_count")
+    m["DE"] = joined("keywords", upper=True)
+    m["ID"] = ""
+    m["DT"] = col("type").fillna("").astype(str).str.upper()
+    m["LA"] = col("language").fillna("").astype(str).str.upper()
+    m["AU_CO"] = joined("countries")
+    m["CR"] = joined("referenced_works")
+    m["UT"] = col("openalex_id")
+    m["DB"] = "OPENALEX"
+    first = m["AU"].str.split(";").str[0].fillna("")
+    m["SR"] = first + ", " + m["PY"].astype(str) + ", " + m["SO"]
+    return m.reset_index(drop=True)
 
 
 def read_exports(paths: list[str | Path], database: str | None = None) -> pd.DataFrame:
@@ -119,6 +213,11 @@ def detect_database(text: str) -> str:
     """Guess which database produced an export from its first lines."""
     head = text[:3000].lower()
     first = head.splitlines()[0] if head else ""
+    if text.lstrip().startswith("PMID-"):
+        return "pubmed"
+    header = {c.strip().strip('"') for c in first.split(",")}
+    if {"au", "ti", "py", "so"} <= header:
+        return "bibliometrix"
     if _is_wos_plaintext(text) or first.startswith("pt\t") or "\tut\t" in first:
         return "wos"
     if "eid" in first and "source title" in first:
@@ -128,7 +227,7 @@ def detect_database(text: str) -> str:
     if head.startswith(("about the data", '"about the data')) or "publication id" in first:
         return "dimensions"
     raise ValueError("Could not detect the database; pass database='wos', 'scopus', "
-                     "'dimensions' or 'lens'.")
+                     "'dimensions', 'lens', 'pubmed' or 'bibliometrix'.")
 
 
 def enrich(
@@ -192,6 +291,41 @@ def _read_wos_plaintext(text: str) -> pd.DataFrame:
     return pd.DataFrame(records, dtype=str)
 
 
+def _read_medline(text: str) -> pd.DataFrame:
+    """Parse MEDLINE records: ``TAG - value`` lines, continuations indented, blank line between."""
+    records: list[dict[str, str]] = []
+    current: dict[str, str] = {}
+    tag = None
+    for line in text.splitlines():
+        if not line.strip():
+            if current:
+                records.append(current)
+            current, tag = {}, None
+            continue
+        if len(line) > 4 and line[4] == "-" and line[:4].strip():
+            tag, value = line[:4].strip(), line[6:].strip()
+            if tag in ("LID", "AID") and value.endswith("[doi]"):
+                current.setdefault("DOI", value[:-5].strip())
+            elif tag in ("AU", "FAU", "PT"):
+                current[tag] = current[tag] + "; " + value if tag in current else value
+            else:
+                current.setdefault(tag, value)
+        elif tag and tag in current:
+            current[tag] += " " + line.strip()
+    if current:
+        records.append(current)
+    raw = pd.DataFrame(records, dtype=str)
+    if "DP" in raw:
+        raw["DP"] = raw["DP"].str[:4]
+    if "PT" in raw:
+        raw["PT"] = raw["PT"].str.split("; ").str[0]
+    return raw
+
+
+def _lower(columns: Any) -> set[str]:
+    return {str(c).lower().strip() for c in columns}
+
+
 def _pick(raw: pd.DataFrame, names: tuple[str, ...]) -> pd.Series | None:
     lower = {c.lower().strip(): c for c in raw.columns}
     for name in names:
@@ -204,7 +338,7 @@ def _normalise(raw: pd.DataFrame, database: str) -> pd.DataFrame:
     aliases = ALIASES[database]
     out = pd.DataFrame(index=raw.index)
     for field in ("doi", "title", "year", "source", "type", "cited_by_count", "record_id"):
-        col = _pick(raw, aliases[field])
+        col = _pick(raw, aliases[field]) if aliases[field] else None
         out[field] = col if col is not None else None
     authors = _pick(raw, aliases["authors"])
     out["n_authors"] = (authors.fillna("").map(

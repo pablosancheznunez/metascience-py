@@ -1,0 +1,9 @@
+# The studio's look, for `streamlit run` from this folder and for Streamlit Community Cloud.
+# Written from STREAMLIT_FLAGS in src/metascience/studio/theme.py; a test keeps them equal.
+
+[theme]
+base = "light"
+primaryColor = "#1F5F8B"
+backgroundColor = "#F5F8F7"
+secondaryBackgroundColor = "#E6EEEA"
+textColor = "#16324A"

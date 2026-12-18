@@ -10,6 +10,7 @@ Examples
     metascience report --ror 0xxxxxxxx --years 2020-2024 -o report.html
     metascience import savedrecs.txt scopus.csv --report report.html -o works.csv
     metascience app
+    metascience mcp
 """
 
 from __future__ import annotations
@@ -132,6 +133,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--output", help="save the enriched table as CSV")
 
     sub.add_parser("app", help="open the web interface (needs metascience[app])")
+    sub.add_parser("mcp", help="serve it to AI assistants over MCP (needs metascience[mcp])")
     sub.add_parser("cite", help="how to cite metascience")
     return parser
 
@@ -145,6 +147,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.command == "app":
         return _run_app()
+    if args.command == "mcp":
+        from .mcp_server import main as serve
+
+        return serve()
     client = OpenAlexClient(api_key=args.api_key,
                             cache_dir=None if args.no_cache else args.cache_dir)
     if args.command == "import":

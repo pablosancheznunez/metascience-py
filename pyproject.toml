@@ -50,7 +50,8 @@ metascience = "metascience.cli:main"
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-cov", "ruff", "build"]
 docs = ["mkdocs-material>=9", "mkdocstrings[python]>=0.25"]
-app = ["streamlit>=1.40", "openpyxl>=3.1"]
+app = ["streamlit>=1.40,<2", "openpyxl>=3.1,<4"]
+mcp = ["mcp>=1.2,<3", "openpyxl>=3.1,<4"]
 images = ["image-archive>=0.3"]
 
 [project.urls]
@@ -82,5 +83,8 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.ruff.lint.per-file-ignores]
 # Interface text in two languages, one pair per line.
 "src/metascience/app.py" = ["E501"]
+"src/metascience/studio/methods.py" = ["E501"]
+"src/metascience/studio/recipes.py" = ["E501"]
+"src/metascience/mcp_server.py" = ["E501"]
 # A copy of contentcoding (see core-sync.json), which uses longer lines.
 "src/metascience/texts.py" = ["E501"]

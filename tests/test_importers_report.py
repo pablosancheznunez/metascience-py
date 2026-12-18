@@ -179,3 +179,57 @@ def test_cli_cite_and_import(tmp_path, capsys, monkeypatch, pages):
     assert main(["import", str(f), "-o", str(out_csv), "--report", str(report_html)]) == 0
     assert out_csv.exists() and report_html.exists()
     assert "1 of 2 records found" in capsys.readouterr().out
+
+
+PUBMED_NBIB = """PMID- 35000001
+OWN - NLM
+DP  - 2022 Mar 3
+TI  - Paper mills and the integrity of the
+      biomedical literature.
+LID - 10.1000/abc.1 [doi]
+FAU - Smith, John
+AU  - Smith J
+FAU - Garcia, Maria
+AU  - Garcia M
+PT  - Journal Article
+PT  - Review
+JT  - Journal A
+TA  - J A
+
+PMID- 35000002
+DP  - 2021
+TI  - No DOI here.
+AU  - Lone A
+PT  - Letter
+JT  - Journal B
+"""
+
+
+def test_read_pubmed(tmp_path):
+    f = write(tmp_path, "pubmed.nbib", PUBMED_NBIB)
+    out = ms.read_pubmed(f)
+    assert detect_database(PUBMED_NBIB) == "pubmed"
+    assert list(out["record_id"]) == ["35000001", "35000002"]
+    first = out.iloc[0]
+    assert first["doi"] == "10.1000/abc.1" and first["year"] == 2022 and first["n_authors"] == 2
+    assert first["title"].endswith("biomedical literature.") and first["type"] == "Journal Article"
+    assert first["source"] == "Journal A" and pd.isna(out.iloc[1]["doi"])
+    assert ms.read_export(f)["database"].eq("pubmed").all()
+
+
+def test_bibliometrix_round_trip(tmp_path):
+    works = ms.example_works().head(20)
+    m = ms.to_bibliometrix(works)
+    assert {"AU", "TI", "SO", "PY", "DI", "TC", "DE", "CR", "DB", "SR"} <= set(m.columns)
+    assert m.loc[0, "AU"] == "CHRISTOPHER J" and m["DB"].eq("OPENALEX").all()
+    f = tmp_path / "M.csv"
+    m.to_csv(f, index=False)
+    back = ms.read_bibliometrix(f)
+    assert ms.read_export(f)["database"].eq("bibliometrix").all()  # detected
+    expected = works["doi"].map(ms.importers.normalize_doi).dropna().tolist()
+    assert back["doi"].dropna().tolist() == expected
+    assert list(back["year"]) == list(works["year"])
+    assert list(back["n_authors"]) == works["author_names"].map(len).tolist()
+    pytest.importorskip("openpyxl")
+    m.to_excel(tmp_path / "M.xlsx", index=False)
+    assert len(ms.read_export(tmp_path / "M.xlsx")) == 20

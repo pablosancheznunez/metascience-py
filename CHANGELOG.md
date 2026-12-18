@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.7.0 (2026-12-18)
+
+- **Ready questions** in the studio: *Map of a field*, *Paper mill signals* and
+  *Impact profile* run every analysis that answers them in one click and
+  download as one results pack (HTML report, Excel, Python code, methods text).
+  The engine is `metascience.studio.recipes`.
+- **Methods text** (`metascience.studio.methods.methods_text`): a draft
+  methods section, with references, written from the recorded code; in the
+  studio's Export step.
+- **PubMed** (`read_pubmed`, MEDLINE format) and **bibliometrix**
+  (`read_bibliometrix`, the `M` table saved as CSV or Excel) importers;
+  `read_export` detects both. `to_bibliometrix()` and a studio button hand the
+  data to bibliometrix and biblioshiny.
+- The studio imports files of DOIs (such as scicomm studio's `dois.txt`) and
+  exports the DOIs of a set.
+- **MCP server** (`metascience mcp`, extra `mcp`): AI assistants load data,
+  answer the ready questions and save results packs, with every step recorded
+  as code (`metascience.mcp_server`).
+- **Hosting**: `streamlit_app.py`, `requirements.txt` and
+  `.streamlit/config.toml` let Streamlit Community Cloud host the studio.
+- Fixed: impact and hijacked-journal flags no longer use a fill value that
+  pandas 4 will reject.
+
 ## 0.6.0 (2026-12-18)
 
 - **metascience studio** (`metascience app`): the web interface, rebuilt for

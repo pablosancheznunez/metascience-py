@@ -30,6 +30,8 @@ from metascience.studio.exports import (
     to_excel,
     to_ris,
 )
+from metascience.studio.methods import methods_text
+from metascience.studio.recipes import RECIPES, results_pack, run_recipe
 from metascience.studio.theme import CSS, altair_theme
 
 st.set_page_config(page_title="metascience studio", page_icon=":material/grid_on:", layout="wide")
@@ -108,6 +110,18 @@ with st.sidebar:
 # -- 1. import -------------------------------------------------------------------------------------
 
 
+def dois_in(text: str) -> list[str]:
+    """Return the DOIs of a text file: one per line, or the ``doi`` column of a CSV."""
+    lines = [x.strip() for x in text.splitlines() if x.strip()]
+    if lines and "doi" in [c.strip().strip('"').lower() for c in lines[0].split(",")]:
+        import io
+
+        table = pd.read_csv(io.StringIO(text), dtype=str)
+        column = next(c for c in table.columns if c.strip().lower() == "doi")
+        return table[column].dropna().str.strip().tolist()
+    return [x for x in lines if "10." in x]
+
+
 def page_import() -> None:
     st.header(T("Importar datos", "Import data"))
     st.write(T(
@@ -120,7 +134,7 @@ def page_import() -> None:
         T("Datos de ejemplo", "Example data"),
         T("Buscar en OpenAlex", "Search OpenAlex"),
         T("Institución o país", "Institution or country"),
-        T("Archivos de Web of Science o Scopus", "Web of Science or Scopus files"),
+        T("Archivos (WoS, Scopus, PubMed, bibliometrix…)", "Files (WoS, Scopus, PubMed, bibliometrix…)"),
         T("Lista de DOI", "List of DOIs"),
         T("Abrir un proyecto", "Open a project"),
     ]
@@ -193,8 +207,10 @@ def page_import() -> None:
 
     elif source == 3:
         files = st.file_uploader(
-            T("Exportaciones (WoS: texto plano o pestañas; Scopus: CSV)",
-              "Exports (WoS plain text or tab-delimited; Scopus CSV)"),
+            T("Exportaciones: Web of Science (texto plano o pestañas), Scopus, Dimensions o Lens (CSV), "
+              "PubMed (formato PubMed/MEDLINE, .nbib o .txt) o la tabla M de bibliometrix (CSV o Excel)",
+              "Exports: Web of Science (plain text or tab-delimited), Scopus, Dimensions or Lens (CSV), "
+              "PubMed (PubMed/MEDLINE format, .nbib or .txt) or bibliometrix's M table (CSV or Excel)"),
             accept_multiple_files=True,
         )  # fmt: skip
         enrich = st.checkbox(
@@ -226,7 +242,15 @@ def page_import() -> None:
 
     elif source == 4:
         text = st.text_area(T("Un DOI por línea", "One DOI per line"), height=180)
+        up = st.file_uploader(
+            T("…o un archivo de DOI (dois.txt de scicomm studio, o un CSV con una columna doi)",
+              "…or a file of DOIs (dois.txt from scicomm studio, or a CSV with a doi column)"),
+            type=["txt", "csv"],
+        )  # fmt: skip
         dois = [d.strip() for d in text.splitlines() if d.strip()]
+        if up is not None:
+            dois += dois_in(up.getvalue().decode("utf-8-sig", errors="replace"))
+        dois = list(dict.fromkeys(dois))
         if dois and st.button(T("Buscar", "Look up"), type="primary"):
             with st.spinner(T("Buscando en OpenAlex…", "Looking up OpenAlex…")):
                 works = ms.enrich(pd.DataFrame({"doi": dois}), include_references=True)
@@ -508,8 +532,48 @@ def tab_integrity() -> None:
         table(screen)
 
 
+def ready_question() -> None:
+    """One click runs every analysis that answers a research question."""
+    st.subheader(T("Responder una pregunta", "Answer a question"))
+    recipes = {T(*r.title): r for r in RECIPES.values()}
+    recipe = recipes[st.selectbox(T("Pregunta", "Question"), list(recipes), key="recipe")]
+    st.caption(T(*recipe.question))
+    key = f"recipe:{recipe.id}"
+    if st.button(T("Responder", "Answer"), type="primary"):
+        with st.spinner(T("Calculando…", "Computing…")):
+            S.cache[key] = run_recipe(recipe, S.works)
+    if key not in S.cache:
+        return
+    results, skipped = S.cache[key]
+    for step in recipe.steps:
+        if step.name in results:
+            record(step.code)
+            if isinstance(results[step.name], (pd.DataFrame, pd.Series)):
+                S.results[step.name] = results[step.name]
+    st.success(T(
+        f"Hecho: {len(results)} análisis. Cada uno tiene su pestaña abajo; aquí puedes descargarlos juntos.",
+        f"Done: {len(results)} analyses. Each has its tab below; here you can download them together.",
+    ))  # fmt: skip
+    if skipped:
+        st.caption(T("Sin datos para: ", "No data for: ") + ", ".join(T(*s.heading) for s in skipped))
+    for step in recipe.steps:
+        if step.name in results:
+            with st.expander(T(*step.heading)):
+                value = results[step.name]
+                if len(value):
+                    table(value, height=300)
+                else:
+                    st.caption(T("Nada que señalar con estos datos.", "Nothing to report with these data."))
+    pack = results_pack(recipe, S.works, results, S.code, lang=S.lang, skipped=skipped)
+    st.download_button(T("Descargar la respuesta (informe, tablas, código y métodos)",
+                         "Download the answer (report, tables, code and methods)"),
+                       pack, f"{recipe.id}.zip", key="recipe_pack")  # fmt: skip
+    st.divider()
+
+
 def page_analyse() -> None:
     st.header(T("Analizar", "Analyse"))
+    ready_question()
     names = [T("Producción", "Production"), T("Acceso abierto", "Open access"), T("Impacto", "Impact"),
              T("Colaboración", "Collaboration"), T("Temas", "Themes"), T("Citas", "Citations"),
              T("Integridad", "Integrity")]  # fmt: skip
@@ -536,8 +600,19 @@ def page_export() -> None:
     c1, c2, c3, c4 = st.columns(4)
     c1.download_button("Excel", to_excel({"works": works, **S.results}), f"{name}.xlsx")
     c2.download_button("CSV", flat(works).to_csv(index=False).encode("utf-8"), f"{name}.csv")
-    c3.download_button("RIS (Zotero, EndNote)", to_ris(works).encode("utf-8"), f"{name}.ris")
+    c3.download_button("RIS", to_ris(works).encode("utf-8"), f"{name}.ris", help="Zotero, EndNote, Mendeley")
     c4.download_button("BibTeX", to_bibtex(works).encode("utf-8"), f"{name}.bib")
+    c5, c6 = st.columns(2)
+    c5.download_button("bibliometrix (R)", ms.to_bibliometrix(works).to_csv(index=False).encode("utf-8"),
+                       f"{name}_M.csv", help=T('En R: M <- read.csv("…_M.csv"); biblioAnalysis(M)',
+                                               'In R: M <- read.csv("…_M.csv"); biblioAnalysis(M)'))  # fmt: skip
+    if has("doi"):
+        c6.download_button(
+            T("Lista de DOI", "List of DOIs"),
+            ("\n".join(works["doi"].dropna().str.replace("https://doi.org/", "", regex=False)) + "\n").encode("utf-8"),
+            f"{name}_dois.txt",
+            help=T("Para scicomm studio u otras herramientas", "For scicomm studio or other tools"),
+        )
 
     networks = [k for k, v in S.results.items()
                 if isinstance(v, pd.DataFrame) and {"source", "target", "weight"} <= set(v.columns)]  # fmt: skip
@@ -557,6 +632,18 @@ def page_export() -> None:
                            f"{name}_report.html")  # fmt: skip
     else:
         st.caption(T("El informe necesita datos de OpenAlex.", "The report needs OpenAlex data."))
+
+    st.subheader(T("Texto de métodos", "Methods text"))
+    st.write(T(
+        "Un borrador de la sección de métodos de tu artículo, escrito a partir de lo que has hecho, "
+        "con sus referencias. Revísalo y añade lo que solo tú sabes.",
+        "A draft of your paper's methods section, written from what you did, with its references. "
+        "Check it and add what only you know.",
+    ))  # fmt: skip
+    methods = methods_text(S.code, n=len(works), lang=S.lang)
+    with st.container(border=True, height=420):
+        st.markdown(methods.replace("## ", "##### "))
+    st.download_button(T("Métodos (Markdown)", "Methods (Markdown)"), methods.encode("utf-8"), f"{name}_methods.md")
 
     st.subheader(T("Reproducir el análisis", "Repeat the analysis"))
     st.write(T(

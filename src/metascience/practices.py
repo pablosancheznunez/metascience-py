@@ -46,8 +46,8 @@ def impact_summary(
     """
     _require(works, ["fwci", "top_10_percent", "top_1_percent"] + _as_list(by))
     data = works.assign(
-        _top10=works["top_10_percent"].fillna(False).astype(int),
-        _top1=works["top_1_percent"].fillna(False).astype(int),
+        _top10=works["top_10_percent"].astype(float).fillna(0).gt(0).astype(int),
+        _top1=works["top_1_percent"].astype(float).fillna(0).gt(0).astype(int),
         _known=works["citation_percentile"].notna().astype(int)
         if "citation_percentile" in works else 1,
     )

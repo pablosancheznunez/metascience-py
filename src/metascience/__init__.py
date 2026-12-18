@@ -1,6 +1,6 @@
 """metascience: indicators for research on research, built on open scholarly data."""
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 from . import aiscience, forensics, indicators, mapping, novelty, texts, transparency, validation  # noqa: E402,E501
 from .aiscience import AI_TERMS, LLM_MARKERS, ai_methods, llm_vocabulary  # noqa: E402
@@ -23,7 +23,14 @@ from .forensics import (  # noqa: E402
     self_citation,
     text_reuse,
 )
-from .importers import enrich, read_export, read_exports  # noqa: E402
+from .importers import (  # noqa: E402
+    enrich,
+    read_bibliometrix,
+    read_export,
+    read_exports,
+    read_pubmed,
+    to_bibliometrix,
+)
 from .indicators import h_index, normalised_citations, production, unit_impact  # noqa: E402
 from .integrity import (  # noqa: E402
     citations_after_retraction,
@@ -121,8 +128,11 @@ __all__ = [
     "novelty",
     "impact_summary",
     "list_breakdown",
+    "read_bibliometrix",
     "read_export",
     "read_exports",
+    "read_pubmed",
+    "to_bibliometrix",
     "report",
     "report_html",
     "topic_breakdown",
