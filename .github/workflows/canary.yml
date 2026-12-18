@@ -23,6 +23,8 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install -e ".[dev]"
       - id: tests
+        # bash with pipefail, so a failing pytest fails the step despite tee
+        shell: bash
         run: pytest -m live -v 2>&1 | tee live.log
         continue-on-error: true
         env:
