@@ -9,7 +9,8 @@ metascience app
 ```
 
 The interface is in Spanish and English (choose in the sidebar) and follows
-four steps.
+four steps. It looks like a research notebook: ink on millimetre paper, with
+a highlighter that marks only integrity signals.
 
 ## 1. Import
 

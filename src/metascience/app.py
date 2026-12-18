@@ -13,6 +13,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
@@ -29,8 +30,11 @@ from metascience.studio.exports import (
     to_excel,
     to_ris,
 )
+from metascience.studio.theme import CSS, altair_theme
 
-st.set_page_config(page_title="metascience studio", page_icon="🔬", layout="wide")
+st.set_page_config(page_title="metascience studio", page_icon=":material/grid_on:", layout="wide")
+st.markdown(CSS, unsafe_allow_html=True)
+alt.theme.register("metascience", enable=True)(altair_theme)
 
 STATE: dict[str, Any] = {"lang": "es", "works": None, "code": [], "results": {}, "label": "", "cache": {}}
 for key, value in STATE.items():
@@ -68,10 +72,13 @@ def compute(name: str, code: str, fn: Callable[[], Any]) -> Any:
 
 
 def table(df: pd.DataFrame | pd.Series, height: int | None = None) -> None:
+    df = flat(df)
+    floats = df.select_dtypes("float").columns
+    df[floats] = df[floats].round(4)
     if height:
-        st.dataframe(flat(df), hide_index=True, height=height)
+        st.dataframe(df, hide_index=True, height=height)
     else:
-        st.dataframe(flat(df), hide_index=True)
+        st.dataframe(df, hide_index=True)
 
 
 def has(*columns: str) -> bool:
@@ -249,7 +256,8 @@ def page_explore() -> None:
     c = st.columns(5)
     c[0].metric(T("Obras", "Works"), f"{len(works):,}")
     if "year" in works:
-        c[1].metric(T("Años", "Years"), f"{int(works['year'].min())}–{int(works['year'].max())}")
+        lo, hi = int(works["year"].min()), int(works["year"].max())
+        c[1].metric(T("Años", "Years"), f"{lo}–{hi % 100:02d}" if hi // 100 == lo // 100 else f"{lo}–{hi}")
     if "source" in works:
         c[2].metric(T("Fuentes", "Sources"), f"{works['source'].nunique():,}")
     if "author_ids" in works:
@@ -418,7 +426,12 @@ def tab_themes() -> None:
         quadrants = {"motor": "motor", "niche": "nicho", "basic": "básico",
                      "emerging or declining": "emergente o en declive"}  # fmt: skip
         view = tm.assign(quadrant=tm["quadrant"].map(quadrants)) if S.lang == "es" else tm
-        st.altair_chart(charts.thematic(view), width="stretch")
+        st.altair_chart(
+            charts.thematic(view, x_title=T("centralidad (relevancia)", "centrality (relevance)"),
+                            y_title=T("densidad (desarrollo)", "density (development)"),
+                            legend=T("cuadrante", "quadrant")),
+            width="stretch",
+        )  # fmt: skip
         st.caption(T(
             "Arriba a la derecha, temas motores; arriba a la izquierda, nicho; abajo a la izquierda, "
             "emergentes o en declive; abajo a la derecha, básicos.",
@@ -486,7 +499,12 @@ def tab_integrity() -> None:
     if need("openalex_id"):
         screen = compute("forensic_screen", "forensic_screen = ms.forensic_screen(works)",
                          lambda: ms.forensic_screen(S.works))  # fmt: skip
-        st.write(T(f"{len(screen)} obras con alguna señal.", f"{len(screen)} works with some signal."))
+        st.markdown(
+            '<span class="ms-signal">'
+            + T(f"{len(screen)} obras con alguna señal", f"{len(screen)} works with some signal")
+            + "</span>",
+            unsafe_allow_html=True,
+        )
         table(screen)
 
 

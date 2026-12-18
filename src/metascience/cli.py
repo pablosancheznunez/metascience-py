@@ -42,7 +42,9 @@ def _run_app() -> int:
         print('The app needs Streamlit: pip install "metascience[app]"', file=sys.stderr)
         return 1
     app = Path(__file__).with_name("app.py")
-    return subprocess.call([sys.executable, "-m", "streamlit", "run", str(app)])
+    from .studio.theme import STREAMLIT_FLAGS
+
+    return subprocess.call([sys.executable, "-m", "streamlit", "run", str(app), *STREAMLIT_FLAGS])
 
 
 def oa_counts_share(counts: pd.DataFrame) -> pd.DataFrame:

@@ -106,16 +106,23 @@ def lotka_plot(table: pd.DataFrame, title: str = "") -> alt.Chart:
     )
 
 
-def thematic(themes: pd.DataFrame, title: str = "") -> alt.LayerChart:
+def thematic(
+    themes: pd.DataFrame,
+    title: str = "",
+    *,
+    x_title: str = "centrality (relevance)",
+    y_title: str = "density (development)",
+    legend: str = "quadrant",
+) -> alt.LayerChart:
     """Strategic diagram: centrality against density, bubble size by frequency."""
     d = themes.copy()
     x0, y0 = float(d["centrality"].median()), float(d["density"].median())
     base = alt.Chart(d, title=title)
     points = base.mark_circle(opacity=0.6).encode(
-        x=alt.X("centrality:Q", title="centrality (relevance)"),
-        y=alt.Y("density:Q", title="density (development)"),
+        x=alt.X("centrality:Q", title=x_title),
+        y=alt.Y("density:Q", title=y_title),
         size=alt.Size("frequency:Q", legend=None, scale=alt.Scale(range=[200, 3000])),
-        color=alt.Color("quadrant:N"),
+        color=alt.Color("quadrant:N", title=legend),
         tooltip=["label", "quadrant", "n_items", "frequency",
                  alt.Tooltip("centrality:Q", format=".3f"), alt.Tooltip("density:Q", format=".3f")],
     )  # fmt: skip
