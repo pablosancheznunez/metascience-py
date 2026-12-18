@@ -42,6 +42,12 @@
     options:
       members: [frequencies, bradford, lotka, cooccurrence, collaboration, cocitation, coupling, local_citations, historiograph, clusters, thematic_map, thematic_evolution, three_fields, export_network, to_networkx]
 
+## Novelty and disruption
+
+::: metascience.novelty
+    options:
+      members: [disruption, combination_novelty, citation_links]
+
 ## Forensic scientometrics
 
 ::: metascience.forensics

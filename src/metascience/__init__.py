@@ -2,7 +2,7 @@
 
 __version__ = "0.5.0"
 
-from . import forensics, mapping  # noqa: E402
+from . import forensics, mapping, novelty  # noqa: E402
 from .catalogs import catalog_info, read_catalog, reset_catalogs, update_catalogs  # noqa: E402
 from .cite import cite  # noqa: E402
 from .crossref import CrossrefClient, CrossrefError, retraction_dates, update_notices  # noqa: E402
@@ -31,6 +31,7 @@ from .mapping import (
     thematic_map,
     three_fields,
 )  # noqa: E402
+from .novelty import citation_links, combination_novelty, disruption  # noqa: E402
 from .openaccess import (  # noqa: E402
     OA_STATUSES,
     benchmark_oa,
@@ -65,6 +66,9 @@ from .unpaywall import UnpaywallClient, UnpaywallError, oa_agreement, unpaywall_
 
 __all__ = [
     "bradford",
+    "citation_links",
+    "combination_novelty",
+    "disruption",
     "clusters",
     "cocitation",
     "collaboration",
@@ -91,6 +95,7 @@ __all__ = [
     "forensic_screen",
     "forensics",
     "mapping",
+    "novelty",
     "impact_summary",
     "list_breakdown",
     "read_export",

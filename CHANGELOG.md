@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Novelty and disruption** (`metascience.novelty`): `disruption()`, the CD
+  index with an optional window (CD_5), `combination_novelty()`, new pairs of
+  journals among a work's references, and `citation_links()`.
+
 ## 0.5.0 (2026-12-18)
 
 - **Science mapping** (`metascience.mapping`): `frequencies()`, `bradford()`,
