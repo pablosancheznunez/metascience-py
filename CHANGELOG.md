@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-18)
 
 - **Science mapping** (`metascience.mapping`): `frequencies()`, `bradford()`,
   `lotka()`, `cooccurrence()` (co-words and any list column, with
