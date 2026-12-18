@@ -25,6 +25,7 @@
   PROSPERO, OSF, AsPredicted).
 - **AI in science** (`metascience.aiscience`): `ai_methods()` and
   `llm_vocabulary()`, the excess-vocabulary estimate of Kobak et al. (2024).
+- The tortured phrases catalog grows from 15 to 37 phrases.
 - `metascience.texts` (`near_duplicates()`, `readability()`) is a copy of
   contentcoding's, kept in step by its `tools/sync.py`.
 
