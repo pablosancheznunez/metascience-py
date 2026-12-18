@@ -2,6 +2,7 @@ import io
 import zipfile
 
 import pandas as pd
+import pytest
 
 import metascience as ms
 from metascience.studio.exports import (
@@ -28,8 +29,6 @@ def test_files() -> None:
     ris = to_ris(w)
     assert ris.count("ER  - ") == 5 and "TY  - JOUR" in ris
     assert to_bibtex(w).count("@article{") == 5
-    xlsx = to_excel({"works": w, "freq": ms.frequencies(w, "keywords")})
-    assert zipfile.is_zipfile(io.BytesIO(xlsx))
     edges = ms.cooccurrence(ms.example_works(), top=20)
     names = zipfile.ZipFile(io.BytesIO(network_zip(edges, "gephi"))).namelist()
     assert sorted(names) == ["network_edges.csv", "network_nodes.csv"]
@@ -49,3 +48,10 @@ def test_script_runs() -> None:
     scope: dict = {}
     exec(script(code), scope)  # noqa: S102
     assert isinstance(scope["top"], pd.DataFrame) and len(scope["top"]) == 5
+
+
+def test_excel() -> None:
+    pytest.importorskip("openpyxl")
+    w = ms.example_works().head(5)
+    xlsx = to_excel({"works": w, "freq": ms.frequencies(w, "keywords")})
+    assert zipfile.is_zipfile(io.BytesIO(xlsx))

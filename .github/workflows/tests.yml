@@ -19,6 +19,9 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install -e ".[dev]"
+      - name: Install the studio (one combination: its tests take a few minutes)
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: python -m pip install -e ".[app]"
       - run: ruff check .
       - run: pytest -m "not live" --cov=metascience --cov-report=term-missing
 
