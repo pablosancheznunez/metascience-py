@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **Science mapping** (`metascience.mapping`): `frequencies()`, `bradford()`,
+  `lotka()`, `cooccurrence()` (co-words and any list column, with
+  association strength, cosine, Jaccard, inclusion or equivalence),
+  `collaboration()`, `cocitation()`, `coupling()`, `local_citations()`,
+  `historiograph()`, `clusters()` (Louvain), `thematic_map()` (Callon's
+  centrality and density, four quadrants), `thematic_evolution()`,
+  `three_fields()` and `export_network()` for VOSviewer, Pajek and Gephi.
+- `fetch_works(search=...)` finds works by words in titles and abstracts.
+- The works table gains `author_names` and `keywords`.
+- networkx is now a dependency.
+- New page: Science mapping.
+
 ## 0.4.0 (2026-12-18)
 
 - **Reference tables updated without a release**: `update_catalogs()`,

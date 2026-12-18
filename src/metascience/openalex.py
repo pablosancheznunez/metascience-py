@@ -49,6 +49,7 @@ SELECT_FIELDS = (
     "study_designs",
     "sustainable_development_goals",
     "primary_topic",
+    "keywords",
     "countries_distinct_count",
     "institutions_distinct_count",
 )
@@ -94,6 +95,8 @@ COLUMNS = (
     "institution_ids",
     "countries",
     "max_affiliations_per_author",
+    "author_names",
+    "keywords",
 )
 
 
@@ -293,6 +296,7 @@ def fetch_works(
     *,
     types: str | list[str] | None = None,
     filters: dict[str, Any] | None = None,
+    search: str | None = None,
     exclude_paratext: bool = True,
     include_references: bool = False,
     include_abstracts: bool = False,
@@ -313,6 +317,11 @@ def fetch_works(
         OpenAlex work type(s), e.g. ``"article"``.
     filters:
         Any extra OpenAlex filters, e.g. ``{"authorships.author.id": "A123"}``.
+    search:
+        Words to find in titles and abstracts (OpenAlex's
+        ``title_and_abstract.search``): ``'"paper mill" OR "tortured phrases"'``.
+        Quote phrases; ``AND``, ``OR`` and ``NOT`` combine terms. The usual
+        starting point for a literature to map with :mod:`metascience.mapping`.
     exclude_paratext:
         Leave out paratext (covers, tables of contents, front matter), which
         would otherwise distort the indicators. On by default.
@@ -337,6 +346,8 @@ def fetch_works(
         One row per work, with the columns in :data:`COLUMNS`. ``df.attrs``
         records how the table was made (see :func:`metascience.provenance`).
     """
+    if search:
+        filters = {**(filters or {}), "title_and_abstract.search": search}
     all_filters = make_filters(ror, years, types, filters, exclude_paratext)
     client = client or OpenAlexClient()
     select = (SELECT_FIELDS + (("referenced_works",) if include_references else ())
@@ -506,6 +517,9 @@ def _flatten(
         "countries": sorted({c for a in authorships for c in a.get("countries") or []}),
         "max_affiliations_per_author": max(
             (len(a.get("institutions") or []) for a in authorships), default=0),
+        "author_names": [(a.get("author") or {}).get("display_name") for a in authorships
+                         if (a.get("author") or {}).get("id")],
+        "keywords": _names(work.get("keywords")),
     }
     if include_references:
         row["referenced_works"] = [short_id(r) for r in work.get("referenced_works") or []]

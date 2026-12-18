@@ -2,7 +2,7 @@
 
 __version__ = "0.4.0"
 
-from . import forensics  # noqa: E402
+from . import forensics, mapping  # noqa: E402
 from .catalogs import catalog_info, read_catalog, reset_catalogs, update_catalogs  # noqa: E402
 from .cite import cite  # noqa: E402
 from .crossref import CrossrefClient, CrossrefError, retraction_dates, update_notices  # noqa: E402
@@ -15,6 +15,22 @@ from .integrity import (  # noqa: E402
     retracted,
     retraction_summary,
 )
+from .mapping import (
+    bradford,
+    clusters,
+    cocitation,
+    collaboration,
+    cooccurrence,
+    coupling,
+    export_network,
+    frequencies,
+    historiograph,
+    local_citations,
+    lotka,
+    thematic_evolution,
+    thematic_map,
+    three_fields,
+)  # noqa: E402
 from .openaccess import (  # noqa: E402
     OA_STATUSES,
     benchmark_oa,
@@ -48,6 +64,20 @@ from .stats import proportion_table, wilson_ci  # noqa: E402
 from .unpaywall import UnpaywallClient, UnpaywallError, oa_agreement, unpaywall_status  # noqa: E402
 
 __all__ = [
+    "bradford",
+    "clusters",
+    "cocitation",
+    "collaboration",
+    "cooccurrence",
+    "coupling",
+    "export_network",
+    "frequencies",
+    "historiograph",
+    "local_citations",
+    "lotka",
+    "thematic_evolution",
+    "thematic_map",
+    "three_fields",
     "catalog_info",
     "read_catalog",
     "reset_catalogs",
@@ -60,6 +90,7 @@ __all__ = [
     "enrich",
     "forensic_screen",
     "forensics",
+    "mapping",
     "impact_summary",
     "list_breakdown",
     "read_export",

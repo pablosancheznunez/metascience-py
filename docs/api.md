@@ -36,6 +36,12 @@
     options:
       members: [update_notices, retraction_dates, CrossrefClient]
 
+## Science mapping
+
+::: metascience.mapping
+    options:
+      members: [frequencies, bradford, lotka, cooccurrence, collaboration, cocitation, coupling, local_citations, historiograph, clusters, thematic_map, thematic_evolution, three_fields, export_network, to_networkx]
+
 ## Forensic scientometrics
 
 ::: metascience.forensics

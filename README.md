@@ -21,6 +21,9 @@ and [Unpaywall](https://unpaywall.org).
 - **Impact and practices**: field-normalized impact (FWCI, top 10% / 1%),
   collaboration, estimated APCs, declared use of AI, fields, study designs
   and SDGs.
+- **Science mapping**: co-word, co-authorship, co-citation and coupling
+  networks, thematic maps and their evolution, historiograph, Bradford and
+  Lotka, three-field plots, and export to VOSviewer, Pajek and Gephi.
 - **Forensic scientometrics**: screening signals for human review, including
   tortured phrases, hyperprolific authors, hijacked journals, citation
   concentration, affiliation inflation, duplicate titles, journal output

@@ -39,6 +39,7 @@ classifiers = [
 ]
 dependencies = [
     "numpy>=1.23",
+    "networkx>=3.0",
     "pandas>=2.0",
     "requests>=2.28",
 ]

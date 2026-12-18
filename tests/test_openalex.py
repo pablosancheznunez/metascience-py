@@ -213,3 +213,9 @@ def test_random_sample_uses_page_paging(pages):
     assert provenance(df)["query"]["order"] == "random sample"
     with pytest.raises(ValueError):
         fetch_works(years=2023, sample=20_000, client=c)
+
+
+def test_fetch_works_search_filter(client):
+    df = fetch_works(years=2023, search='"paper mill"', client=client)
+    assert "title_and_abstract.search:\"paper mill\"" in client.session.calls[0]["params"]["filter"]
+    assert {"author_names", "keywords"} <= set(df.columns)
