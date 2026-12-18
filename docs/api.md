@@ -64,6 +64,12 @@
     options:
       members: [cite]
 
+## Reference tables
+
+::: metascience.catalogs
+    options:
+      members: [update_catalogs, catalog_info, reset_catalogs, read_catalog, data_dir, CATALOGS]
+
 ## Provenance
 
 ::: metascience.provenance

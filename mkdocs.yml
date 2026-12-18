@@ -20,6 +20,7 @@ nav:
   - Forensic scientometrics: forensics.md
   - Reports and web app: reports.md
   - Methods and caveats: methods.md
+  - Stability and updates: stability.md
   - Command line: cli.md
   - API reference: api.md
   - Changelog: changelog.md

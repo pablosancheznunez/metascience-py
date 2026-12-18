@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Reference tables updated without a release**: `update_catalogs()`,
+  `catalog_info()`, `reset_catalogs()` and `read_catalog()`. The tortured
+  phrases now live in the table `tortured_phrases.csv`; `TORTURED_PHRASES`
+  is unchanged.
+- The weekly live API check now really fails, and opens its issue, when a
+  live test fails (the output went through `tee` without `pipefail`).
+- New page: Stability and updates (versions, deprecations, tables).
+
 ## 0.3.1 (2026-12-16)
 
 - Author ORCID in the PyPI project links and the README. No code changes since 0.3.0.

@@ -3,6 +3,7 @@
 __version__ = "0.3.1"
 
 from . import forensics  # noqa: E402
+from .catalogs import catalog_info, read_catalog, reset_catalogs, update_catalogs  # noqa: E402
 from .cite import cite  # noqa: E402
 from .crossref import CrossrefClient, CrossrefError, retraction_dates, update_notices  # noqa: E402
 from .forensics import forensic_screen  # noqa: E402
@@ -47,6 +48,10 @@ from .stats import proportion_table, wilson_ci  # noqa: E402
 from .unpaywall import UnpaywallClient, UnpaywallError, oa_agreement, unpaywall_status  # noqa: E402
 
 __all__ = [
+    "catalog_info",
+    "read_catalog",
+    "reset_catalogs",
+    "update_catalogs",
     "OA_STATUSES",
     "ai_disclosure_rate",
     "apc_summary",

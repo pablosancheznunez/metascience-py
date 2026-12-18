@@ -28,6 +28,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from .catalogs import read_catalog
 from .openaccess import _require
 from .openalex import OpenAlexClient, short_id
 from .provenance import inherit, stamp
@@ -35,23 +36,14 @@ from .stats import wilson_ci
 
 #: A small, documented sample of "tortured phrases" (Cabanac et al., 2021):
 #: nonsensical paraphrases of established terms produced by paraphrasing
-#: tools, typical of paper-mill output. Extend it with :func:`load_phrases`.
+#: tools, typical of paper-mill output. It is the catalog ``tortured_phrases.csv``,
+#: which :func:`metascience.update_catalogs` keeps up to date without a new
+#: release. Extend it with :func:`load_phrases`.
 TORTURED_PHRASES: dict[str, str] = {
-    "counterfeit consciousness": "artificial intelligence",
-    "profound learning": "deep learning",
-    "colossal information": "big data",
-    "irregular woodland": "random forest",
-    "bosom peril": "breast cancer",
-    "bosom malignant growth": "breast cancer",
-    "flag to commotion": "signal to noise",
-    "mean square blunder": "mean square error",
-    "neural organization": "neural network",
-    "cloud figuring": "cloud computing",
-    "remote sensor organize": "wireless sensor network",
-    "subterranean insect state": "ant colony",
-    "straight relapse": "linear regression",
-    "calculated relapse": "logistic regression",
-    "help vector machine": "support vector machine",
+    str(p).strip().lower(): str(e).strip()
+    for p, e in read_catalog("tortured_phrases.csv")[["phrase", "expected"]].fillna("").itertuples(
+        index=False
+    )
 }
 
 #: Ioannidis et al. (2018): more than 72 papers in a year, one every 5 days.
