@@ -169,10 +169,49 @@ def retraction_summary(cited: pd.DataFrame) -> pd.DataFrame:
     return inherit(out.reset_index(), cited, "retraction_summary()")
 
 
+
+def match_retractions(works: pd.DataFrame, rw: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Which works were retracted, corrected or received an expression of concern.
+
+    Uses the Retraction Watch database (``rw``, from
+    :func:`metascience.read_retraction_watch`), matched by DOI, and
+    OpenAlex's ``is_retracted``. Retraction Watch adds corrections and
+    expressions of concern, the reasons and the date of each notice.
+
+    Returns
+    -------
+    pandas.DataFrame
+        ``openalex_id``, ``doi``, ``openalex_retracted``, ``retracted`` (by
+        either source), ``rw_nature`` (all notices, separated by ``;``),
+        ``rw_reasons`` and ``retraction_date``.
+    """
+    _require(works, ["openalex_id", "doi"])
+    out = works[["openalex_id", "doi"]].copy()
+    flag = works["is_retracted"] if "is_retracted" in works else pd.Series(False, index=works.index)
+    out["openalex_retracted"] = flag.fillna(False).astype(bool).to_numpy()
+    if rw is not None and len(rw):
+        r = rw.dropna(subset=["doi"])
+        g = r.groupby("doi")
+        info = pd.DataFrame({
+            "rw_nature": g["nature"].agg(lambda s: "; ".join(sorted(set(s.dropna())))),
+            "rw_reasons": g["reasons"].agg(lambda s: " ".join(sorted(set(s.dropna())))),
+            "retraction_date": g["retraction_date"].min(),
+            "_rw": g["nature"].agg(lambda s: s.fillna("").str.lower().eq("retraction").any()),
+        }).reset_index()
+        out = out.merge(info, on="doi", how="left")
+    else:
+        out = out.assign(rw_nature=None, rw_reasons=None, retraction_date=None, _rw=False)
+    out["retracted"] = out["openalex_retracted"] | out["_rw"].astype("boolean").fillna(False)
+    out["retracted"] = out["retracted"].astype(bool)
+    out = out[["openalex_id", "doi", "openalex_retracted", "retracted", "rw_nature", "rw_reasons",
+               "retraction_date"]]
+    return inherit(out, works, "match_retractions()")
+
 __all__ = [
     "citations_after_retraction",
     "cited_retracted",
     "integrity_summary",
+    "match_retractions",
     "retracted",
     "retraction_summary",
 ]

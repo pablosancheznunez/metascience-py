@@ -5,6 +5,28 @@
 - **Novelty and disruption** (`metascience.novelty`): `disruption()`, the CD
   index with an optional window (CD_5), `combination_novelty()`, new pairs of
   journals among a work's references, and `citation_links()`.
+- **Bibliometric indicators** (`metascience.indicators`): `production()`
+  (whole and fractional counts per author, institution, country or source),
+  `h_index()`, `normalised_citations()` (within the set, by field, year and
+  type) and `unit_impact()` (citations, h-index, MNCS, PP(top 10%), FWCI).
+- **Forensics**: `text_reuse()` (near-identical abstracts of unrelated
+  teams), `self_citation()`, `journal_reciprocity()` (citation cartels),
+  `productivity_spikes()`, `figure_reuse()` (with the new `images` extra,
+  through image-archive) and `integrity_network()`, which links flagged works
+  by shared authors, citations, text and figures.
+- **Retractions**: `read_retraction_watch()` reads the Retraction Watch
+  database and `match_retractions()` joins it to works by DOI;
+  `fetch_citing_works()` downloads the works citing a set.
+- **Validation** (`metascience.validation`): `evaluate_detector()`
+  (precision, recall, specificity, F1, MCC with Wilson intervals),
+  `matched_controls()` and `retraction_benchmark()`.
+- **Transparency** (`metascience.transparency`): `availability()` of data
+  and code and `registrations()` (ClinicalTrials.gov, ISRCTN, EU CTR,
+  PROSPERO, OSF, AsPredicted).
+- **AI in science** (`metascience.aiscience`): `ai_methods()` and
+  `llm_vocabulary()`, the excess-vocabulary estimate of Kobak et al. (2024).
+- `metascience.texts` (`near_duplicates()`, `readability()`) is a copy of
+  contentcoding's, kept in step by its `tools/sync.py`.
 
 ## 0.5.0 (2026-12-18)
 

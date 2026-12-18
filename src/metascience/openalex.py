@@ -369,6 +369,37 @@ def fetch_works(
     )
 
 
+
+def fetch_citing_works(
+    ids: Iterable[str] | pd.DataFrame,
+    *,
+    max_per_work: int | None = 2000,
+    include_references: bool = True,
+    client: OpenAlexClient | None = None,
+) -> pd.DataFrame:
+    """Download the works that cite each of ``ids`` (OpenAlex's ``cites`` filter).
+
+    ``ids`` are OpenAlex work ids or a works table (its ``openalex_id``).
+    With ``include_references`` (the default) the result has the reference
+    lists that :func:`metascience.disruption`, self-citation and citation
+    forensics need: combine it with the cited works,
+    ``pd.concat([works, citing])``. One query per work; ``max_per_work``
+    caps very cited works (most cited citing works first).
+    """
+    if isinstance(ids, pd.DataFrame):
+        ids = ids["openalex_id"].dropna().tolist()
+    client = client or OpenAlexClient()
+    frames = []
+    for wid in dict.fromkeys(short_id(str(i)) or str(i) for i in ids):
+        frames.append(fetch_works(filters={"cites": wid}, max_works=max_per_work,
+                                  include_references=include_references, client=client))
+    out = (pd.concat(frames, ignore_index=True).drop_duplicates("openalex_id")
+           .reset_index(drop=True)) if frames else works_to_frame(
+               [], include_references=include_references)
+    return stamp(out, source="OpenAlex", query={"cites": "each of the given works",
+                                                 "max_per_work": max_per_work},
+                 retrieved=client.last_retrieved)
+
 def count_works(
     group_by: str,
     ror: str | list[str] | None = None,

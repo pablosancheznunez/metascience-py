@@ -357,3 +357,331 @@ def forensic_screen(
     out = pd.DataFrame(rows, columns=["openalex_id", "doi", "title", "n_signals", "signals"])
     out = out.sort_values("n_signals", ascending=False).reset_index(drop=True)
     return inherit(out, works, "forensic_screen()")
+
+
+# Text, citation and production patterns -----------------------------------------------------
+
+
+def _teams(works: pd.DataFrame, id_column: str) -> dict[str, frozenset[str]]:
+    from .mapping import _items
+
+    return {
+        str(w): frozenset(_items(a))
+        for w, a in zip(works[id_column], works["author_ids"], strict=True)
+    }
+
+
+def _citations(works: pd.DataFrame, id_column: str) -> pd.DataFrame:
+    from .novelty import citation_links
+
+    return citation_links(works, id_column=id_column)
+
+
+def text_reuse(
+    works: pd.DataFrame,
+    *,
+    column: str = "abstract",
+    threshold: float = 0.6,
+    k: int = 5,
+    different_authors: bool = True,
+    id_column: str = "openalex_id",
+) -> pd.DataFrame:
+    """Pairs of works whose abstracts (or another text column) are nearly the same.
+
+    Texts are compared by the Jaccard similarity of their ``k``-word
+    shingles (:func:`metascience.texts.near_duplicates`). With
+    ``different_authors``, pairs that share an author are left out: the same
+    team reusing its own text (text recycling) is a different question from
+    unrelated teams publishing the same text (a paper mill template).
+
+    Returns ``work_a``, ``work_b``, ``jaccard``, ``containment``, ``shared``
+    and ``shared_authors``. Needs ``include_abstracts=True`` in
+    :func:`metascience.fetch_works`.
+    """
+    from .texts import near_duplicates
+
+    _require(works, [id_column, column])
+    table = pd.DataFrame({"unit_id": works[id_column].astype(str), "text": works[column]})
+    pairs = near_duplicates(table, threshold=threshold, k=k)
+    pairs = pairs.rename(columns={"unit_id_a": "work_a", "unit_id_b": "work_b"})
+    team = _teams(works, id_column) if "author_ids" in works else {}
+    pairs["shared_authors"] = [
+        len(team.get(a, frozenset()) & team.get(b, frozenset()))
+        for a, b in zip(pairs["work_a"], pairs["work_b"], strict=True)
+    ]
+    if different_authors and team:
+        pairs = pairs[pairs["shared_authors"] == 0]
+    return inherit(pairs.reset_index(drop=True), works, f"text_reuse(threshold={threshold})")
+
+
+def self_citation(
+    works: pd.DataFrame, *, by: str = "work", id_column: str = "openalex_id"
+) -> pd.DataFrame:
+    """Author self-citation: references to works that share an author with the citing work.
+
+    Only references to works in the table (whose authors are known) count:
+    ``known_refs`` says how many, so fetch the cited works too for a full
+    picture. ``by="author"`` gives, per author, the share of the citations
+    they received from works they co-authored.
+    """
+    _require(works, [id_column, "author_ids", "referenced_works"])
+    team = _teams(works, id_column)
+    refs = _citations(works, id_column)
+    known = refs[refs["cited_id"].isin(team.keys())].copy()
+    known["self"] = [
+        bool(team[c] & team[d]) for c, d in zip(known["citing_id"], known["cited_id"], strict=True)
+    ]
+    if by == "work":
+        g = known.groupby("citing_id")["self"]
+        out = pd.DataFrame({"known_refs": g.size(), "self_refs": g.sum().astype(int)}).reset_index()
+        out = out.rename(columns={"citing_id": id_column})
+        out["self_rate"] = (out["self_refs"] / out["known_refs"]).round(3)
+    elif by == "author":
+        rows = [
+            {"author_id": a, "by_self": a in team[c]}
+            for c, d in zip(known["citing_id"], known["cited_id"], strict=True)
+            for a in team[d]
+        ]
+        d = pd.DataFrame(rows, columns=["author_id", "by_self"])
+        g = d.groupby("author_id")["by_self"]
+        out = pd.DataFrame(
+            {"citations": g.size(), "self_citations": g.sum().astype(int)}
+        ).reset_index()
+        out["self_rate"] = (out["self_citations"] / out["citations"]).round(3)
+        out = out.sort_values("citations", ascending=False, kind="stable").reset_index(drop=True)
+    else:
+        raise ValueError("by must be work or author.")
+    return inherit(out, works, f"self_citation(by={by!r})")
+
+
+def journal_reciprocity(
+    works: pd.DataFrame,
+    *,
+    min_citations: int = 10,
+    min_ratio: float = 5.0,
+    id_column: str = "openalex_id",
+) -> pd.DataFrame:
+    """Pairs of journals that cite each other far more than their volumes predict.
+
+    A classic signal of citation cartels.
+
+    For each ordered pair of different journals, ``expected`` = citations
+    given by a × citations received by b / all citations between journals of
+    the table. A pair is reported when both directions have at least
+    ``min_citations`` and both ratios observed/expected are at least
+    ``min_ratio``. The table must cover the journals' citing behaviour
+    broadly (a field, with the cited works), not a sample of a few papers.
+    """
+    _require(works, [id_column, "source_id", "referenced_works"])
+    src = {
+        str(w): s for w, s in zip(works[id_column], works["source_id"], strict=True) if pd.notna(s)
+    }
+    refs = _citations(works, id_column)
+    d = pd.DataFrame({"a": refs["citing_id"].map(src), "b": refs["cited_id"].map(src)}).dropna()
+    d = d[d["a"] != d["b"]]
+    cols = [
+        "source_a",
+        "source_b",
+        "a_to_b",
+        "b_to_a",
+        "ratio_a_to_b",
+        "ratio_b_to_a",
+        "share_of_a_refs",
+        "share_of_b_refs",
+    ]
+    if d.empty:
+        return inherit(pd.DataFrame(columns=cols), works, "journal_reciprocity")
+    flows = d.groupby(["a", "b"]).size()
+    total = flows.sum()
+    out_deg = flows.groupby(level=0).sum()
+    in_deg = flows.groupby(level=1).sum()
+    rows = []
+    for (a, b), n_ab in flows.items():
+        n_ba = flows.get((b, a), 0)
+        if a >= b or n_ab < min_citations or n_ba < min_citations:
+            continue
+        r_ab = n_ab / (out_deg[a] * in_deg[b] / total)
+        r_ba = n_ba / (out_deg[b] * in_deg[a] / total)
+        if min(r_ab, r_ba) >= min_ratio:
+            rows.append(
+                {
+                    "source_a": a,
+                    "source_b": b,
+                    "a_to_b": int(n_ab),
+                    "b_to_a": int(n_ba),
+                    "ratio_a_to_b": round(float(r_ab), 2),
+                    "ratio_b_to_a": round(float(r_ba), 2),
+                    "share_of_a_refs": round(float(n_ab / out_deg[a]), 3),
+                    "share_of_b_refs": round(float(n_ba / out_deg[b]), 3),
+                }
+            )
+    out = pd.DataFrame(rows, columns=cols)
+    return inherit(out, works, f"journal_reciprocity(min_ratio={min_ratio})")
+
+
+def productivity_spikes(
+    works: pd.DataFrame,
+    *,
+    by: str = "source",
+    factor: float = 3.0,
+    min_works: int = 20,
+    history: int = 3,
+    id_column: str = "openalex_id",
+) -> pd.DataFrame:
+    """Years in which a journal's or author's output jumps above ``factor`` times its recent median.
+
+    The recent median is that of the ``history`` previous years with output.
+    Returns ``id``, ``year``, ``works``, ``previous_median`` and ``ratio``.
+    Mass special issues and paper-mill bursts appear this way, as do real
+    changes (a journal merging, a large project ending). For a journal's
+    output in all of OpenAlex use :func:`source_growth`.
+    """
+    _require(works, [id_column, "year"])
+    if by == "source":
+        _require(works, ["source_id"])
+        d = works[[id_column, "source_id", "year"]].rename(columns={"source_id": "id"})
+    elif by == "author":
+        _require(works, ["author_ids"])
+        d = (
+            works[[id_column, "author_ids", "year"]]
+            .explode("author_ids")
+            .rename(columns={"author_ids": "id"})
+        )
+    else:
+        raise ValueError("by must be source or author.")
+    counts = d.dropna(subset=["id", "year"]).groupby(["id", "year"])[id_column].nunique()
+    rows = []
+    for uid, s in counts.groupby(level=0):
+        s = s.droplevel(0).sort_index()
+        for y, n in s.items():
+            prev = s[(s.index < y) & (s.index >= y - history)]
+            if n < min_works or prev.empty:
+                continue
+            med = float(prev.median())
+            if med > 0 and n >= factor * med:
+                rows.append(
+                    {
+                        "id": uid,
+                        "year": int(y),
+                        "works": int(n),
+                        "previous_median": med,
+                        "ratio": round(n / med, 2),
+                    }
+                )
+    out = pd.DataFrame(rows, columns=["id", "year", "works", "previous_median", "ratio"])
+    return inherit(out, works, f"productivity_spikes(by={by!r}, factor={factor})")
+
+
+def figure_reuse(
+    figures: pd.DataFrame,
+    *,
+    different_works: bool = True,
+    legal_basis: str | None = None,
+    **kwargs: object,
+) -> pd.DataFrame:
+    """The same image (or a rotated, mirrored, cropped copy) in different works.
+
+    Needs ``pip install "metascience[images]"`` (image-archive's perceptual
+    hashes).
+
+    Parameters
+    ----------
+    figures
+        A table with ``figure_id`` (one per figure or panel), ``openalex_id``
+        (the work) and ``file`` or ``url``, such as figures extracted from
+        open access PDFs or PubMed Central.
+    different_works
+        Keep only pairs of figures of different works.
+    legal_basis
+        Needed for figures whose ``reuse`` column says they are not open.
+    kwargs
+        Passed to ``image_archive.duplicates`` (by default ``robust=True,
+        verify=True``, the setting that found most altered copies with few
+        false pairs in image-archive's validation).
+
+    Returns
+    -------
+    pandas.DataFrame
+        ``figure_a``, ``figure_b``, ``work_a``, ``work_b``, ``distance``,
+        ``transform`` and ``similarity``. Generic charts and logos also
+        match: look at every pair.
+
+    """
+    try:
+        from image_archive import duplicates
+    except ImportError as e:  # pragma: no cover - depends on the extra
+        raise ImportError('figure_reuse needs: pip install "metascience[images]"') from e
+    _require(figures, ["figure_id", "openalex_id"])
+    opts = {"robust": True, "verify": True, **kwargs}
+    table = figures.rename(columns={"figure_id": "photo_id"})
+    pairs = duplicates(table, legal_basis=legal_basis, **opts)
+    owner = dict(
+        zip(figures["figure_id"].astype(str), figures["openalex_id"].astype(str), strict=True)
+    )
+    pairs = pairs.rename(columns={"photo_id_a": "figure_a", "photo_id_b": "figure_b"})
+    pairs.insert(2, "work_a", pairs["figure_a"].astype(str).map(owner))
+    pairs.insert(3, "work_b", pairs["figure_b"].astype(str).map(owner))
+    if different_works:
+        pairs = pairs[pairs["work_a"] != pairs["work_b"]]
+    return pairs.reset_index(drop=True)
+
+
+def integrity_network(
+    screen: pd.DataFrame,
+    works: pd.DataFrame,
+    *,
+    text_pairs: pd.DataFrame | None = None,
+    figure_pairs: pd.DataFrame | None = None,
+    min_signals: int = 1,
+    id_column: str = "openalex_id",
+) -> pd.DataFrame:
+    """Links among flagged works: shared authors, citations between them, shared text or figures.
+
+    ``screen`` is the result of :func:`forensic_screen` (or any table with
+    ``openalex_id`` and ``n_signals``); ``text_pairs`` and ``figure_pairs``
+    the results of :func:`text_reuse` and :func:`figure_reuse`, whose works
+    count as flagged too. Returns an edge table (``source``, ``target``,
+    ``weight``, ``kind``) for :func:`metascience.clusters` or
+    :func:`metascience.export_network`. Clusters of connected flagged works
+    point to organised production; isolated ones to individual problems.
+    """
+    flagged = set(screen.loc[screen["n_signals"] >= min_signals, "openalex_id"].astype(str))
+    pair_tables = [
+        (t, k)
+        for t, k in ((text_pairs, "text_reuse"), (figure_pairs, "figure_reuse"))
+        if t is not None
+    ]
+    for t, _ in pair_tables:
+        flagged |= set(t["work_a"].astype(str)) | set(t["work_b"].astype(str))
+    edges: dict[tuple[str, str, str], float] = {}
+
+    def add(a: str, b: str, kind: str) -> None:
+        if a != b:
+            x, y = sorted((a, b))
+            edges[(x, y, kind)] = edges.get((x, y, kind), 0) + 1
+
+    sub = works[works[id_column].astype(str).isin(flagged)]
+    if "author_ids" in sub:
+        by_author: dict[str, list[str]] = {}
+        for w, team in _teams(sub, id_column).items():
+            for a in team:
+                by_author.setdefault(a, []).append(w)
+        for ws in by_author.values():
+            for i in range(len(ws)):
+                for j in range(i + 1, len(ws)):
+                    add(ws[i], ws[j], "shared_author")
+    if "referenced_works" in sub:
+        for c, d in _citations(sub, id_column).itertuples(index=False, name=None):
+            if d in flagged:
+                add(c, d, "citation")
+    for t, kind in pair_tables:
+        for a, b in zip(t["work_a"].astype(str), t["work_b"].astype(str), strict=True):
+            add(a, b, kind)
+    out = pd.DataFrame(
+        [(x, y, w, k) for (x, y, k), w in edges.items()],
+        columns=["source", "target", "weight", "kind"],
+    )
+    out = out.sort_values(["kind", "weight"], ascending=[True, False], kind="stable").reset_index(
+        drop=True
+    )
+    return inherit(out, works, f"integrity_network(min_signals={min_signals})")

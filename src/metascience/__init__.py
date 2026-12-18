@@ -2,16 +2,33 @@
 
 __version__ = "0.5.0"
 
-from . import forensics, mapping, novelty  # noqa: E402
+from . import aiscience, forensics, indicators, mapping, novelty, texts, transparency, validation  # noqa: E402,E501
+from .aiscience import AI_TERMS, LLM_MARKERS, ai_methods, llm_vocabulary  # noqa: E402
 from .catalogs import catalog_info, read_catalog, reset_catalogs, update_catalogs  # noqa: E402
 from .cite import cite  # noqa: E402
-from .crossref import CrossrefClient, CrossrefError, retraction_dates, update_notices  # noqa: E402
-from .forensics import forensic_screen  # noqa: E402
+from .crossref import (  # noqa: E402
+    CrossrefClient,
+    CrossrefError,
+    read_retraction_watch,
+    retraction_dates,
+    update_notices,
+)
+from .forensics import (  # noqa: E402
+    figure_reuse,
+    forensic_screen,
+    integrity_network,
+    journal_reciprocity,
+    productivity_spikes,
+    self_citation,
+    text_reuse,
+)
 from .importers import enrich, read_export, read_exports  # noqa: E402
+from .indicators import h_index, normalised_citations, production, unit_impact  # noqa: E402
 from .integrity import (  # noqa: E402
     citations_after_retraction,
     cited_retracted,
     integrity_summary,
+    match_retractions,
     retracted,
     retraction_summary,
 )
@@ -44,6 +61,7 @@ from .openalex import (  # noqa: E402
     OpenAlexClient,
     OpenAlexError,
     count_works,
+    fetch_citing_works,
     fetch_works,
     make_filters,
     works_to_frame,
@@ -62,7 +80,10 @@ from .report import build_report as report_html  # noqa: E402
 from .report import report  # noqa: E402
 from .snapshot import works_from_snapshot  # noqa: E402
 from .stats import proportion_table, wilson_ci  # noqa: E402
+from .texts import near_duplicates, readability  # noqa: E402
+from .transparency import availability, registrations  # noqa: E402
 from .unpaywall import UnpaywallClient, UnpaywallError, oa_agreement, unpaywall_status  # noqa: E402
+from .validation import evaluate_detector, matched_controls, retraction_benchmark  # noqa: E402
 
 __all__ = [
     "bradford",
@@ -133,4 +154,33 @@ __all__ = [
     "update_notices",
     "wilson_ci",
     "works_to_frame",
+    "aiscience",
+    "indicators",
+    "texts",
+    "transparency",
+    "validation",
+    "AI_TERMS",
+    "LLM_MARKERS",
+    "ai_methods",
+    "llm_vocabulary",
+    "read_retraction_watch",
+    "figure_reuse",
+    "integrity_network",
+    "journal_reciprocity",
+    "productivity_spikes",
+    "self_citation",
+    "text_reuse",
+    "h_index",
+    "normalised_citations",
+    "production",
+    "unit_impact",
+    "match_retractions",
+    "fetch_citing_works",
+    "near_duplicates",
+    "readability",
+    "availability",
+    "registrations",
+    "evaluate_detector",
+    "matched_controls",
+    "retraction_benchmark",
 ]

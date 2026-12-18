@@ -11,6 +11,7 @@ Crossref asks heavy users to identify themselves with an e-mail address (the
 
 from __future__ import annotations
 
+import io
 import os
 from collections.abc import Iterable
 from pathlib import Path
@@ -134,3 +135,73 @@ def _date(parts: list[Any]) -> str | None:
         return None
     year, month, day = (list(parts) + [1, 1])[:3]
     return f"{int(year):04d}-{int(month or 1):02d}-{int(day or 1):02d}"
+
+
+#: Crossref's copy of the Retraction Watch database (CSV, updated every working day).
+RETRACTION_WATCH_URL = "https://api.labs.crossref.org/data/retractionwatch"
+
+_RW_COLUMNS = {
+    "Record ID": "rw_id", "Title": "title", "Subject": "subject", "Institution": "institution",
+    "Journal": "journal", "Publisher": "publisher", "Country": "country", "Author": "authors",
+    "ArticleType": "article_type", "RetractionDate": "retraction_date",
+    "RetractionDOI": "retraction_doi", "OriginalPaperDate": "original_date",
+    "OriginalPaperDOI": "doi", "RetractionNature": "nature", "Reason": "reasons",
+    "Paywalled": "paywalled", "Notes": "notes", "OriginalPaperPubMedID": "pmid",
+    "RetractionPubMedID": "retraction_pmid", "URLS": "urls",
+}
+
+
+def read_retraction_watch(
+    path: str | Path | None = None,
+    *,
+    mailto: str | None = None,
+    save_to: str | Path | None = None,
+    timeout: float = 300.0,
+) -> pd.DataFrame:
+    """Read the Retraction Watch database, with tidy column names and normalized DOIs.
+
+    Parameters
+    ----------
+    path:
+        A local copy of the CSV. Recommended: download it once (``save_to``),
+        record the date and cite the version you used.
+    mailto:
+        Your e-mail, which Crossref asks for when downloading (by default
+        ``CROSSREF_MAILTO``).
+    save_to:
+        Where to keep the downloaded CSV.
+    timeout:
+        Seconds to wait for the download (the file is about 50 MB).
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per notice: ``doi`` (of the original paper), ``nature``
+        (Retraction, Correction, Expression of concern, Reinstatement),
+        ``reasons`` (separated by ``;``), ``retraction_date``,
+        ``original_date``, ``journal``, ``publisher``, ``country``,
+        ``subject`` and the other fields of the database.
+    """
+    if path is None:
+        mailto = mailto if mailto is not None else os.environ.get("CROSSREF_MAILTO")
+        url = RETRACTION_WATCH_URL + (f"?{mailto}" if mailto else "")
+        res = requests.get(url, timeout=timeout,
+                           headers={"User-Agent": "metascience-python (Retraction Watch)"})
+        if not res.ok:
+            raise CrossrefError(f"Retraction Watch data not available (HTTP {res.status_code}).")
+        if save_to is not None:
+            Path(save_to).write_bytes(res.content)
+        raw = pd.read_csv(io.BytesIO(res.content), dtype=str, encoding_errors="replace")
+        source = url.split("?")[0]
+    else:
+        raw = pd.read_csv(path, dtype=str, encoding_errors="replace")
+        source = str(path)
+    d = raw.rename(columns=_RW_COLUMNS)
+    for c in ("doi", "retraction_doi"):
+        if c in d:
+            d[c] = d[c].map(lambda v: normalize_doi(v) if isinstance(v, str)
+                            and v.strip().lower() not in ("", "unavailable") else None)
+    for c in ("retraction_date", "original_date"):
+        if c in d:
+            d[c] = pd.to_datetime(d[c], errors="coerce", format="mixed").dt.strftime("%Y-%m-%d")
+    return stamp(d, source=f"Retraction Watch ({source})", query={})
