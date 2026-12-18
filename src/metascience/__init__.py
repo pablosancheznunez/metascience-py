@@ -1,6 +1,6 @@
 """metascience: indicators for research on research, built on open scholarly data."""
 
-__version__ = "0.3.1"
+__version__ = "0.4.0"
 
 from . import forensics  # noqa: E402
 from .catalogs import catalog_info, read_catalog, reset_catalogs, update_catalogs  # noqa: E402

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-18)
 
 - **Reference tables updated without a release**: `update_catalogs()`,
   `catalog_info()`, `reset_catalogs()` and `read_catalog()`. The tortured
