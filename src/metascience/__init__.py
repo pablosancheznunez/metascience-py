@@ -1,6 +1,6 @@
 """metascience: indicators for research on research, built on open scholarly data."""
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 from . import aiscience, forensics, indicators, mapping, novelty, texts, transparency, validation  # noqa: E402,E501
 from .aiscience import AI_TERMS, LLM_MARKERS, ai_methods, llm_vocabulary  # noqa: E402

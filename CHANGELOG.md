@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-18)
 
 - **metascience studio** (`metascience app`): the web interface, rebuilt for
   people who do not program, in Spanish and English. Import from OpenAlex
