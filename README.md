@@ -31,7 +31,9 @@ and [Unpaywall](https://unpaywall.org).
 - **Any starting point**: OpenAlex queries, reproducible random samples,
   exports from Web of Science, Scopus, Dimensions and Lens (completed with
   OpenAlex), or the offline OpenAlex snapshot.
-- **Sharing**: a one-call HTML report and a web app for non-programmers.
+- **metascience studio**: a web interface in Spanish and English for people who do not
+  program: import (OpenAlex, WoS, Scopus, DOIs), analyse, and export to Excel, RIS,
+  BibTeX, VOSviewer, Gephi, an HTML report and the equivalent Python code.
 - **Data quality**: checks to run before trusting any indicator, and an
   OpenAlex vs Unpaywall agreement table.
 - **Reproducibility**: every table records its source, exact query, retrieval

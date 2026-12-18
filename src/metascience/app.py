@@ -1,76 +1,564 @@
-"""Web interface for people who do not program.
+"""metascience studio: the package with a web interface, for people who do not program.
 
 Start it with ``metascience app`` (needs ``pip install "metascience[app]"``).
+The studio follows four steps, Import, Explore, Analyse and Export, and
+records every step as Python code, so an analysis made with the mouse can be
+saved, shared and run again as a script.
 """
 
 from __future__ import annotations
 
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
 import streamlit as st
 
 import metascience as ms
+from metascience.examples import example_works
+from metascience.studio import charts
+from metascience.studio.exports import (
+    flat,
+    load_project,
+    network_zip,
+    save_project,
+    script,
+    to_bibtex,
+    to_excel,
+    to_ris,
+)
 
-st.set_page_config(page_title="metascience", layout="wide")
-st.title("metascience")
-st.caption("Open access, research integrity and forensic indicators from open scholarly data.")
+st.set_page_config(page_title="metascience studio", page_icon="🔬", layout="wide")
+
+STATE: dict[str, Any] = {"lang": "es", "works": None, "code": [], "results": {}, "label": "", "cache": {}}
+for key, value in STATE.items():
+    if key not in st.session_state:
+        st.session_state[key] = value if not isinstance(value, (list, dict)) else type(value)()
+S = st.session_state
+
+
+def T(es: str, en: str) -> str:
+    """Text in the language chosen in the sidebar."""
+    return es if S.lang == "es" else en
+
+
+def record(line: str) -> None:
+    """Add a line to the Python code of the session (once)."""
+    if line not in S.code:
+        S.code.append(line)
+
+
+def load(works: pd.DataFrame, label: str, code: list[str]) -> None:
+    """Make ``works`` the data of the session, replacing any earlier one."""
+    S.works, S.label, S.results, S.cache = works, label, {}, {}
+    S.code = list(code)
+
+
+def compute(name: str, code: str, fn: Callable[[], Any]) -> Any:
+    """Run an analysis once per data and settings, keep its tables for export and record its code."""
+    if code not in S.cache:
+        S.cache[code] = fn()
+    result = S.cache[code]
+    if isinstance(result, (pd.DataFrame, pd.Series)):
+        S.results[name] = result
+    record(code)
+    return result
+
+
+def table(df: pd.DataFrame | pd.Series, height: int | None = None) -> None:
+    if height:
+        st.dataframe(flat(df), hide_index=True, height=height)
+    else:
+        st.dataframe(flat(df), hide_index=True)
+
+
+def has(*columns: str) -> bool:
+    works = S.works
+    return works is not None and all(c in works.columns for c in columns)
+
+
+# -- sidebar ---------------------------------------------------------------------------------------
 
 with st.sidebar:
-    st.header("What to analyse")
-    ror = st.text_input("ROR id of the institution", help="Find it at https://ror.org")
-    country = st.text_input("…or a country code (e.g. ES)", max_chars=2)
-    col1, col2 = st.columns(2)
-    start = col1.number_input("From", 1900, 2100, 2020)
-    end = col2.number_input("To", 1900, 2100, 2024)
-    work_type = st.selectbox("Type", ["article", "any", "review", "book-chapter", "preprint"])
-    max_works = st.number_input("Maximum works to download", 100, 200_000, 2000, step=500)
-    api_key = st.text_input("OpenAlex API key (optional)", type="password")
-    run = st.button("Analyse", type="primary")
+    st.title("metascience studio")
+    S.lang = {"Español": "es", "English": "en"}[
+        st.selectbox("Idioma · Language", ["Español", "English"], index=0 if S.lang == "es" else 1)
+    ]
+    steps = [T("1 · Importar", "1 · Import"), T("2 · Explorar", "2 · Explore"),
+             T("3 · Analizar", "3 · Analyse"), T("4 · Exportar", "4 · Export")]  # fmt: skip
+    step = steps.index(st.radio(T("Paso", "Step"), steps, label_visibility="collapsed"))
+    if S.works is not None:
+        st.success(T(f"{len(S.works):,} obras cargadas", f"{len(S.works):,} works loaded"))
+        st.caption(S.label)
+    else:
+        st.info(T("Empieza importando datos.", "Start by importing data."))
+    st.divider()
+    st.caption(T("Cita: ", "Cite: ") + ms.cite())
 
-if run:
-    filters = {}
-    if country:
-        filters["authorships.institutions.country_code"] = country.upper()
-    if not ror and not filters:
-        st.error("Give a ROR id or a country code.")
-        st.stop()
-    client = ms.OpenAlexClient(api_key=api_key or None)
-    scope = {"ror": ror or None, "years": (int(start), int(end)),
-             "types": None if work_type == "any" else work_type,
-             "filters": filters or None, "client": client}
 
-    st.subheader("Open access (all works, from OpenAlex counts)")
-    st.dataframe(ms.oa_counts(by_year=True, share=True, **scope), width="stretch")
+# -- 1. import -------------------------------------------------------------------------------------
 
-    with st.spinner("Downloading works…"):
-        works = ms.fetch_works(max_works=int(max_works), include_abstracts=True, **scope)
-    st.success(f"{len(works):,} works downloaded")
 
-    tabs = st.tabs(["Quality", "Open access", "Impact", "Collaboration", "Integrity",
-                    "APCs", "AI", "Forensic screen", "Data"])
-    with tabs[0]:
-        st.dataframe(ms.quality_report(works))
-    with tabs[1]:
-        st.dataframe(ms.oa_rate(works, by="year", ci=True))
-        st.dataframe(ms.license_breakdown(works))
-    with tabs[2]:
-        st.dataframe(ms.impact_summary(works, by="year"))
-    with tabs[3]:
-        st.dataframe(ms.collaboration_summary(works, by="year"))
-    with tabs[4]:
-        st.dataframe(ms.integrity_summary(works, by="year"))
-    with tabs[5]:
-        st.dataframe(ms.apc_summary(works, by="year"))
-    with tabs[6]:
-        st.dataframe(ms.ai_disclosure_rate(works, by="year"))
-    with tabs[7]:
-        st.warning("Signals for human review, not findings of misconduct.")
-        screen = ms.forensic_screen(works)
-        st.dataframe(screen.assign(signals=screen["signals"].str.join("; ")))
-    with tabs[8]:
-        st.download_button("Download works (CSV)", works.to_csv(index=False),
-                           "works.csv", "text/csv")
-        st.download_button("Download full report (HTML)",
-                           ms.report_html(works, title="metascience report"),
-                           "metascience_report.html", "text/html")
+def page_import() -> None:
+    st.header(T("Importar datos", "Import data"))
+    st.write(T(
+        "Elige de dónde vienen las publicaciones. Todo lo que hagas se guarda como código Python, "
+        "que puedes descargar en el paso 4.",
+        "Choose where the publications come from. Everything you do is recorded as Python code, "
+        "which you can download in step 4.",
+    ))  # fmt: skip
+    options = [
+        T("Datos de ejemplo", "Example data"),
+        T("Buscar en OpenAlex", "Search OpenAlex"),
+        T("Institución o país", "Institution or country"),
+        T("Archivos de Web of Science o Scopus", "Web of Science or Scopus files"),
+        T("Lista de DOI", "List of DOIs"),
+        T("Abrir un proyecto", "Open a project"),
+    ]
+    source = options.index(st.radio(T("Origen", "Source"), options, horizontal=True))
 
-st.divider()
-st.caption("Please cite: " + ms.cite())
+    if source == 0:
+        st.write(T(
+            "500 artículos sobre fábricas de artículos (*paper mills*) y frases torturadas, 2015-2025, "
+            "de OpenAlex. Son los más citados, no una muestra: sirven para aprender.",
+            "500 articles on paper mills and tortured phrases, 2015-2025, from OpenAlex. They are the "
+            "most cited, not a sample: use them to learn.",
+        ))  # fmt: skip
+        if st.button(T("Cargar el ejemplo", "Load the example"), type="primary"):
+            load(example_works(), T("Ejemplo: paper mills", "Example: paper mills"),
+                 ["works = ms.example_works()"])  # fmt: skip
+            st.rerun()
+
+    elif source in (1, 2):
+        with st.form("openalex"):
+            search = ror = country = ""
+            if source == 1:
+                search = st.text_input(
+                    T("Palabras en título y resumen", "Words in title and abstract"),
+                    placeholder='"paper mill" OR "tortured phrases"',
+                    help=T("Usa comillas para frases y AND, OR, NOT.", "Quote phrases; use AND, OR, NOT."),
+                )
+            else:
+                ror = st.text_input(T("ROR de la institución", "ROR id of the institution"),
+                                    help="https://ror.org")  # fmt: skip
+                country = st.text_input(T("…o código de país (ES, MX…)", "…or country code (ES, MX…)"),
+                                        max_chars=2)  # fmt: skip
+            c1, c2, c3 = st.columns(3)
+            start = c1.number_input(T("Desde", "From"), 1900, 2100, 2015)
+            end = c2.number_input(T("Hasta", "To"), 1900, 2100, 2025)
+            kind = c3.selectbox(T("Tipo", "Type"), ["article", "any", "review", "book-chapter", "preprint"])
+            c4, c5 = st.columns(2)
+            limit = c4.number_input(T("Máximo de obras", "Maximum works"), 100, 200_000, 2000, step=500)
+            sample = c5.checkbox(T("Muestra aleatoria en vez de las más citadas", "Random sample instead of the most cited"))  # noqa: E501
+            refs = st.checkbox(T("Incluir referencias (cocitación, historiógrafo…)",
+                                 "Include references (co-citation, historiograph…)"), value=True)  # fmt: skip
+            abstracts = st.checkbox(T("Incluir resúmenes (frases torturadas)", "Include abstracts (tortured phrases)"))  # noqa: E501
+            go = st.form_submit_button(T("Descargar", "Download"), type="primary")
+        if go:
+            args: dict[str, Any] = {"years": (int(start), int(end))}
+            if kind != "any":
+                args["types"] = kind
+            if search:
+                args["search"] = search
+            if ror:
+                args["ror"] = ror
+            if country:
+                args["filters"] = {"authorships.institutions.country_code": country.upper()}
+            if not (search or ror or country):
+                st.error(T("Escribe una búsqueda, un ROR o un país.", "Give a search, a ROR id or a country."))
+                return
+            args["sample" if sample else "max_works"] = int(limit)
+            if refs:
+                args["include_references"] = True
+            if abstracts:
+                args["include_abstracts"] = True
+            with st.spinner(T("Descargando de OpenAlex…", "Downloading from OpenAlex…")):
+                try:
+                    works = ms.fetch_works(**args)
+                except Exception as e:  # noqa: BLE001
+                    st.error(f"OpenAlex: {e}")
+                    return
+            call = ", ".join(f"{k}={v!r}" for k, v in args.items())
+            load(works, search or ror or country.upper(), [f"works = ms.fetch_works({call})"])
+            st.rerun()
+
+    elif source == 3:
+        files = st.file_uploader(
+            T("Exportaciones (WoS: texto plano o pestañas; Scopus: CSV)",
+              "Exports (WoS plain text or tab-delimited; Scopus CSV)"),
+            accept_multiple_files=True,
+        )  # fmt: skip
+        enrich = st.checkbox(
+            T("Completar con OpenAlex por DOI (recomendado: acceso abierto, impacto, autores…)",
+              "Complete with OpenAlex by DOI (recommended: open access, impact, authors…)"),
+            value=True,
+        )  # fmt: skip
+        if files and st.button(T("Leer", "Read"), type="primary"):
+            with tempfile.TemporaryDirectory() as tmp:
+                paths = []
+                for f in files:
+                    p = Path(tmp) / f.name
+                    p.write_bytes(f.getvalue())
+                    paths.append(p)
+                exported = ms.read_exports(paths)
+            names = [f.name for f in files]
+            code = [f"exported = ms.read_exports({names!r})"]
+            works = exported
+            if enrich:
+                with st.spinner(T("Buscando en OpenAlex…", "Looking up OpenAlex…")):
+                    works = ms.enrich(exported, include_references=True)
+                code.append("works = ms.enrich(exported, include_references=True)")
+                works = works[works["matched"]].reset_index(drop=True)
+                code.append('works = works[works["matched"]].reset_index(drop=True)')
+            else:
+                code.append("works = exported")
+            load(works, ", ".join(names), code)
+            st.rerun()
+
+    elif source == 4:
+        text = st.text_area(T("Un DOI por línea", "One DOI per line"), height=180)
+        dois = [d.strip() for d in text.splitlines() if d.strip()]
+        if dois and st.button(T("Buscar", "Look up"), type="primary"):
+            with st.spinner(T("Buscando en OpenAlex…", "Looking up OpenAlex…")):
+                works = ms.enrich(pd.DataFrame({"doi": dois}), include_references=True)
+            found = works[works["matched"]].reset_index(drop=True)
+            if len(found) < len(works):
+                st.warning(T(f"{len(works) - len(found)} DOI no encontrados.", f"{len(works) - len(found)} DOIs not found."))  # noqa: E501
+            load(found, T(f"{len(found)} DOI", f"{len(found)} DOIs"),
+                 [f"works = ms.enrich(pd.DataFrame({{'doi': {dois!r}}}), include_references=True)",
+                  'works = works[works["matched"]].reset_index(drop=True)'])  # fmt: skip
+            st.rerun()
+
+    else:
+        up = st.file_uploader(T("Proyecto (.metascience.zip)", "Project (.metascience.zip)"), type="zip")
+        if up is not None and st.button(T("Abrir", "Open"), type="primary"):
+            works, code, meta = load_project(up.getvalue())
+            load(works, up.name, code)
+            S.label = meta.get("settings", {}).get("label", up.name)
+            st.rerun()
+
+
+# -- 2. explore ------------------------------------------------------------------------------------
+
+
+def page_explore() -> None:
+    works = S.works
+    st.header(T("Explorar", "Explore"))
+    c = st.columns(5)
+    c[0].metric(T("Obras", "Works"), f"{len(works):,}")
+    if "year" in works:
+        c[1].metric(T("Años", "Years"), f"{int(works['year'].min())}–{int(works['year'].max())}")
+    if "source" in works:
+        c[2].metric(T("Fuentes", "Sources"), f"{works['source'].nunique():,}")
+    if "author_ids" in works:
+        n_authors = len({a for v in works["author_ids"] for a in ms.mapping._items(v)})
+        c[3].metric(T("Autores", "Authors"), f"{n_authors:,}")
+    if "cited_by_count" in works:
+        c[4].metric(T("Citas", "Citations"), f"{int(works['cited_by_count'].sum()):,}")
+    if "year" in works:
+        st.altair_chart(charts.per_year(works, T("Obras por año", "Works per year")), width="stretch")
+
+    st.subheader(T("Filtrar", "Filter"))
+    f1, f2, f3 = st.columns(3)
+    words = f1.text_input(T("Palabras en el título", "Words in the title"))
+    years = None
+    if "year" in works and works["year"].nunique() > 1:
+        lo, hi = int(works["year"].min()), int(works["year"].max())
+        years = f2.slider(T("Años", "Years"), lo, hi, (lo, hi))
+    types = None
+    if "type" in works:
+        all_types = sorted(works["type"].dropna().unique())
+        types = f3.multiselect(T("Tipos", "Types"), all_types, default=all_types)
+    mask = pd.Series(True, index=works.index)
+    conditions = []
+    if words:
+        mask &= works["title"].fillna("").str.contains(words, case=False, regex=False)
+        conditions.append(f'works["title"].fillna("").str.contains({words!r}, case=False, regex=False)')
+    if years and (years[0], years[1]) != (int(works["year"].min()), int(works["year"].max())):
+        mask &= works["year"].between(*years)
+        conditions.append(f'works["year"].between({years[0]}, {years[1]})')
+    if types is not None and len(types) < works["type"].nunique():
+        mask &= works["type"].isin(types)
+        conditions.append(f'works["type"].isin({types!r})')
+    st.caption(T(f"{int(mask.sum()):,} de {len(works):,} obras", f"{int(mask.sum()):,} of {len(works):,} works"))
+    if conditions and st.button(T("Analizar solo estas obras", "Analyse only these works")):
+        kept = works[mask].reset_index(drop=True)
+        kept.attrs = works.attrs
+        code = S.code + [f"works = works[{' & '.join(f'({c})' for c in conditions)}].reset_index(drop=True)"]
+        load(kept, S.label + T(" (filtrado)", " (filtered)"), code)
+        st.rerun()
+    cols = [c for c in ("title", "year", "source", "author_names", "cited_by_count", "doi", "oa_status")
+            if c in works]  # fmt: skip
+    table(works.loc[mask, cols], height=420)
+
+    if has("doi", "title"):
+        st.subheader(T("Calidad de los metadatos", "Metadata quality"))
+        st.caption(T("Revísalo antes de analizar: los indicadores valen lo que valen los datos.",
+                     "Check this first: indicators are only as good as the metadata."))  # fmt: skip
+        try:
+            table(compute("quality", "quality = ms.quality_report(works)", lambda: ms.quality_report(S.works)))
+        except KeyError:
+            st.info(T("Faltan columnas para este informe.", "Columns needed for this report are missing."))
+
+
+# -- 3. analyse ------------------------------------------------------------------------------------
+
+
+def need(*columns: str) -> bool:
+    if has(*columns):
+        return True
+    st.info(T(f"Hace falta: {', '.join(columns)}. Importa desde OpenAlex o completa con OpenAlex.",
+              f"Needs: {', '.join(columns)}. Import from OpenAlex or complete with OpenAlex."))  # fmt: skip
+    return False
+
+
+def tab_production() -> None:
+    works = S.works
+    left, right = st.columns(2)
+    for col, label, box in (("source", T("Fuentes", "Sources"), left),
+                            ("author_names", T("Autores", "Authors"), right),
+                            ("keywords", T("Palabras clave", "Keywords"), left),
+                            ("countries", T("Países", "Countries"), right)):  # fmt: skip
+        if col in works:
+            var = f"top_{col}"
+            f = compute(var, f'{var} = ms.frequencies(works, "{col}", top=20)',
+                        lambda col=col: ms.frequencies(S.works, col, top=20))  # fmt: skip
+            box.altair_chart(charts.bars(f, "item", "n", label), width="stretch")
+    if need("source"):
+        st.subheader(T("Ley de Bradford: el núcleo de fuentes", "Bradford's law: the core sources"))
+        b = compute("bradford", "bradford = ms.bradford(works)", lambda: ms.bradford(S.works))
+        st.altair_chart(charts.bradford_curve(b), width="stretch")
+        table(b[b["zone"] == b["zone"].min()].head(30))
+    if has("author_ids"):
+        st.subheader(T("Ley de Lotka: productividad de autores", "Lotka's law: author productivity"))
+        lk = compute("lotka", "lotka = ms.lotka(works)", lambda: ms.lotka(S.works))
+        st.altair_chart(charts.lotka_plot(lk), width="stretch")
+        beta = lk.attrs.get("beta")
+        if beta:
+            st.caption(f"β = {beta:.2f}")
+
+
+def tab_open_access() -> None:
+    if not need("oa_status", "year"):
+        return
+    oa = compute("oa_by_year", 'oa_by_year = ms.oa_breakdown(works, by="year")',
+                 lambda: ms.oa_breakdown(S.works, by="year"))  # fmt: skip
+    st.altair_chart(charts.oa_by_year(oa, T("Acceso abierto por año", "Open access per year")),
+                    width="stretch")  # fmt: skip
+    table(compute("oa_rate", 'oa_rate = ms.oa_rate(works, by="year", ci=True)',
+                  lambda: ms.oa_rate(S.works, by="year", ci=True)))  # fmt: skip
+    c1, c2 = st.columns(2)
+    if has("license"):
+        c1.write(T("**Licencias**", "**Licences**"))
+        with c1:
+            table(compute("licences", "licences = ms.license_breakdown(works)",
+                          lambda: ms.license_breakdown(S.works)).head(10))  # fmt: skip
+    if has("apc_paid_usd"):
+        c2.write(T("**Cargos por publicación (APC, estimados)**", "**Article processing charges (estimates)**"))
+        with c2:
+            table(compute("apc", 'apc = ms.apc_summary(works, by="year")',
+                          lambda: ms.apc_summary(S.works, by="year")))  # fmt: skip
+
+
+def tab_impact() -> None:
+    if has("fwci", "top_10_percent", "top_1_percent", "year"):
+        st.write(T("**Impacto normalizado por campo (FWCI: 1 = media mundial)**",
+                   "**Field-normalised impact (FWCI: 1 = world average)**"))  # fmt: skip
+        table(compute("impact", 'impact = ms.impact_summary(works, by="year")',
+                      lambda: ms.impact_summary(S.works, by="year")))  # fmt: skip
+    if need("referenced_works"):
+        st.subheader(T("Lo más citado dentro del conjunto", "Most cited within the set"))
+        lc = compute("local_citations", "local_citations = ms.local_citations(works)",
+                     lambda: ms.local_citations(S.works))  # fmt: skip
+        table(lc.head(25))
+        st.subheader(T("Historiógrafo: citas entre las obras clave", "Historiograph: citations among key works"))
+        top = st.slider(T("Obras clave", "Key works"), 10, 60, 30, key="hist_top")
+        h = compute("historiograph", f"historiograph = ms.historiograph(works, top={top})",
+                    lambda: ms.historiograph(S.works, top=top))  # fmt: skip
+        table(h)
+
+
+def tab_collaboration() -> None:
+    if has("n_countries", "n_institutions", "n_authors", "year"):
+        table(compute("collaboration_summary", 'collaboration_summary = ms.collaboration_summary(works, by="year")',
+                      lambda: ms.collaboration_summary(S.works, by="year")))  # fmt: skip
+    levels = {T("Países", "Countries"): "countries", T("Instituciones", "Institutions"): "institutions",
+              T("Autores", "Authors"): "author_names"}  # fmt: skip
+    choice = st.radio(T("Red de colaboración entre", "Collaboration network of"), list(levels), horizontal=True)
+    level = levels[choice]
+    column = {"countries": "countries", "institutions": "institution_ids", "author_names": "author_names"}[level]
+    if not need(column):
+        return
+    top = st.slider(T("Nodos", "Nodes"), 10, 150, 50, key="collab_top")
+    var = f"collaboration_{level}"
+    edges = compute(var, f'{var} = ms.collaboration(works, "{level}", top={top})',
+                    lambda: ms.collaboration(S.works, level, top=top))  # fmt: skip
+    groups = compute(f"{var}_clusters", f"{var}_clusters = ms.clusters({var})", lambda: ms.clusters(edges))
+    st.altair_chart(charts.network(edges, groups), width="stretch")
+
+
+def tab_themes() -> None:
+    options = [c for c in ("keywords", "topic", "subfield") if c in S.works]
+    if not options:
+        need("keywords")
+        return
+    c1, c2, c3 = st.columns(3)
+    column = c1.selectbox(T("Términos", "Terms"), options)
+    min_count = c2.number_input(T("Frecuencia mínima", "Minimum frequency"), 1, 50, 2)
+    resolution = c3.slider(T("Resolución (más = más temas)", "Resolution (more = more themes)"), 0.5, 2.0, 1.0, 0.1)
+    st.subheader(T("Mapa temático", "Thematic map"))
+    tm = compute(
+        "thematic_map",
+        f'thematic_map = ms.thematic_map(works, "{column}", min_count={min_count}, resolution={resolution})',
+        lambda: ms.thematic_map(S.works, column, min_count=min_count, resolution=resolution),
+    )
+    if len(tm):
+        quadrants = {"motor": "motor", "niche": "nicho", "basic": "básico",
+                     "emerging or declining": "emergente o en declive"}  # fmt: skip
+        view = tm.assign(quadrant=tm["quadrant"].map(quadrants)) if S.lang == "es" else tm
+        st.altair_chart(charts.thematic(view), width="stretch")
+        st.caption(T(
+            "Arriba a la derecha, temas motores; arriba a la izquierda, nicho; abajo a la izquierda, "
+            "emergentes o en declive; abajo a la derecha, básicos.",
+            "Top right: motor themes; top left: niche; bottom left: emerging or declining; bottom right: basic.",
+        ))  # fmt: skip
+        table(tm.drop(columns=["items"], errors="ignore"))
+    st.subheader(T("Red de co-palabras", "Co-word network"))
+    top = st.slider(T("Términos", "Terms"), 20, 200, 60, key="cooc_top")
+    edges = compute("cooccurrence",
+                    f'cooccurrence = ms.cooccurrence(works, "{column}", top={top}, normalise="association")',
+                    lambda: ms.cooccurrence(S.works, column, top=top, normalise="association"))  # fmt: skip
+    groups = compute("cooccurrence_clusters", "cooccurrence_clusters = ms.clusters(cooccurrence)",
+                     lambda: ms.clusters(edges))  # fmt: skip
+    st.altair_chart(charts.network(edges, groups), width="stretch")
+    if has("year"):
+        st.subheader(T("Evolución temática", "Thematic evolution"))
+        text = st.text_input(T("Años de corte (separados por comas)", "Cut years (comma separated)"), "2019, 2022")
+        try:
+            cuts = [int(x) for x in text.replace(";", ",").split(",") if x.strip()]
+        except ValueError:
+            st.error(T("Escribe años, por ejemplo 2019, 2022", "Write years, e.g. 2019, 2022"))
+            return
+        if cuts:
+            maps, flows = compute(
+                "thematic_evolution",
+                f'maps, flows = ms.thematic_evolution(works, {cuts}, "{column}")',
+                lambda: ms.thematic_evolution(S.works, cuts, column),
+            )
+            S.results["thematic_evolution"] = flows
+            for period, themes in maps.items():
+                S.results[f"themes_{period}"] = themes
+            table(flows.drop(columns=["items"], errors="ignore"))
+
+
+def tab_citations() -> None:
+    if not need("referenced_works", "openalex_id"):
+        return
+    kinds = [T("Cocitación (la base intelectual)", "Co-citation (intellectual base)"),
+             T("Acoplamiento (el frente de investigación)", "Coupling (research front)")]  # fmt: skip
+    if kinds.index(st.radio(T("Red", "Network"), kinds, horizontal=True)) == 0:
+        top = st.slider(T("Obras citadas", "Cited works"), 20, 200, 60, key="cocit_top")
+        edges = compute("cocitation", f'cocitation = ms.cocitation(works, top={top}, normalise="association")',
+                        lambda: ms.cocitation(S.works, top=top, normalise="association"))  # fmt: skip
+        name = "cocitation"
+    else:
+        edges = compute("coupling", "coupling = ms.coupling(works, min_weight=2)",
+                        lambda: ms.coupling(S.works, min_weight=2))  # fmt: skip
+        name = "coupling"
+    if edges.empty:
+        st.info(T("No hay enlaces con estos ajustes.", "No links with these settings."))
+        return
+    groups = compute(f"{name}_clusters", f"{name}_clusters = ms.clusters({name})", lambda: ms.clusters(edges))
+    st.altair_chart(charts.network(edges, groups), width="stretch")
+
+
+def tab_integrity() -> None:
+    if has("is_retracted", "year", "n_authors_orcid", "has_funder"):
+        table(compute("integrity", 'integrity = ms.integrity_summary(works, by="year")',
+                      lambda: ms.integrity_summary(S.works, by="year")))  # fmt: skip
+    st.subheader(T("Cribado forense", "Forensic screen"))
+    st.caption(T(
+        "Señales para revisar a mano, no pruebas de mala conducta: cada una tiene explicaciones inocentes.",
+        "Signals for human review, not findings of misconduct: each has innocent explanations.",
+    ))  # fmt: skip
+    if need("openalex_id"):
+        screen = compute("forensic_screen", "forensic_screen = ms.forensic_screen(works)",
+                         lambda: ms.forensic_screen(S.works))  # fmt: skip
+        st.write(T(f"{len(screen)} obras con alguna señal.", f"{len(screen)} works with some signal."))
+        table(screen)
+
+
+def page_analyse() -> None:
+    st.header(T("Analizar", "Analyse"))
+    names = [T("Producción", "Production"), T("Acceso abierto", "Open access"), T("Impacto", "Impact"),
+             T("Colaboración", "Collaboration"), T("Temas", "Themes"), T("Citas", "Citations"),
+             T("Integridad", "Integrity")]  # fmt: skip
+    pages = [tab_production, tab_open_access, tab_impact, tab_collaboration, tab_themes, tab_citations,
+             tab_integrity]  # fmt: skip
+    for tab, page in zip(st.tabs(names), pages, strict=True):
+        with tab:
+            page()
+
+
+# -- 4. export -------------------------------------------------------------------------------------
+
+
+def page_export() -> None:
+    works = S.works
+    st.header(T("Exportar", "Export"))
+    name = (S.label or "metascience").replace(" ", "_")[:40]
+
+    st.subheader(T("Datos y resultados", "Data and results"))
+    st.write(T(
+        f"Las obras y los {len(S.results)} resultados que has calculado.",
+        f"The works and the {len(S.results)} results you computed.",
+    ))  # fmt: skip
+    c1, c2, c3, c4 = st.columns(4)
+    c1.download_button("Excel", to_excel({"works": works, **S.results}), f"{name}.xlsx")
+    c2.download_button("CSV", flat(works).to_csv(index=False).encode("utf-8"), f"{name}.csv")
+    c3.download_button("RIS (Zotero, EndNote)", to_ris(works).encode("utf-8"), f"{name}.ris")
+    c4.download_button("BibTeX", to_bibtex(works).encode("utf-8"), f"{name}.bib")
+
+    networks = [k for k, v in S.results.items()
+                if isinstance(v, pd.DataFrame) and {"source", "target", "weight"} <= set(v.columns)]  # fmt: skip
+    st.subheader(T("Redes", "Networks"))
+    if networks:
+        n1, n2, n3 = st.columns(3)
+        net = n1.selectbox(T("Red", "Network"), networks)
+        fmt = n2.selectbox(T("Formato", "Format"), ["vosviewer", "gephi", "pajek"])
+        n3.download_button(T("Descargar", "Download"), network_zip(S.results[net], fmt), f"{net}_{fmt}.zip")
+        record(f'ms.export_network({net}, "{net}", format="{fmt}")')
+    else:
+        st.caption(T("Calcula una red en el paso 3 para exportarla.", "Compute a network in step 3 to export it."))
+
+    st.subheader(T("Informe", "Report"))
+    if has("oa_status", "fwci", "is_retracted"):
+        st.download_button(T("Informe HTML", "HTML report"), ms.report_html(works, title=S.label or "metascience"),
+                           f"{name}_report.html")  # fmt: skip
+    else:
+        st.caption(T("El informe necesita datos de OpenAlex.", "The report needs OpenAlex data."))
+
+    st.subheader(T("Reproducir el análisis", "Repeat the analysis"))
+    st.write(T(
+        "El código Python de todo lo que has hecho. Ejecútalo para obtener los mismos resultados, "
+        "o guarda el proyecto para seguir otro día.",
+        "The Python code of everything you did. Run it to get the same results, or save the project "
+        "to continue another day.",
+    ))  # fmt: skip
+    st.code(script(S.code), language="python")
+    p1, p2 = st.columns(2)
+    p1.download_button(T("Código Python", "Python code"), script(S.code).encode("utf-8"), f"{name}.py")
+    p2.download_button(T("Proyecto", "Project"), save_project(works, S.code, settings={"label": S.label}),
+                       f"{name}.metascience.zip")  # fmt: skip
+
+
+# -- main ------------------------------------------------------------------------------------------
+
+if step == 0 or S.works is None:
+    if step != 0:
+        st.warning(T("Primero importa datos.", "Import data first."))
+    page_import()
+else:
+    [page_import, page_explore, page_analyse, page_export][step]()

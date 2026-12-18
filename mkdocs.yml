@@ -16,6 +16,7 @@ theme:
 nav:
   - Home: index.md
   - Tutorial: tutorial.md
+  - Studio (web interface): studio.md
   - Data sources: sources.md
   - Science mapping: mapping.md
   - Forensic scientometrics: forensics.md

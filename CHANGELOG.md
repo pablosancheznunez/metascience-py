@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **metascience studio** (`metascience app`): the web interface, rebuilt for
+  people who do not program, in Spanish and English. Import from OpenAlex
+  (search, institution, country), Web of Science and Scopus files, DOIs or a
+  saved project; explore and filter; analyse production, open access, impact,
+  collaboration, themes, citations and integrity with charts and networks;
+  export to Excel, CSV, RIS, BibTeX, VOSviewer, Gephi, Pajek, an HTML report,
+  the equivalent Python code and a project file. The `app` extra now includes
+  openpyxl.
+- `example_works()`: 500 real articles from OpenAlex to learn and teach offline.
+
 - **Novelty and disruption** (`metascience.novelty`): `disruption()`, the CD
   index with an optional window (CD_5), `combination_novelty()`, new pairs of
   journals among a work's references, and `citation_links()`.

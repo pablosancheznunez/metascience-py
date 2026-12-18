@@ -13,6 +13,7 @@ from .crossref import (  # noqa: E402
     retraction_dates,
     update_notices,
 )
+from .examples import example_works  # noqa: E402
 from .forensics import (  # noqa: E402
     figure_reuse,
     forensic_screen,
@@ -113,6 +114,7 @@ __all__ = [
     "cite",
     "collaboration_summary",
     "enrich",
+    "example_works",
     "forensic_screen",
     "forensics",
     "mapping",

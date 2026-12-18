@@ -39,9 +39,8 @@ pip install "metascience[app]"
 metascience app
 ```
 
-The app opens in the browser. Enter a ROR id or a country code and the years.
-It shows every indicator in tabs and lets you download the data and the
-report.
+The app, metascience studio, opens in the browser: import, explore, analyse
+and export without writing code. See [metascience studio](studio.md).
 
 ## Citing
 
