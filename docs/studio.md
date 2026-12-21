@@ -15,7 +15,13 @@ installing anything permanently:
 uvx --from "metascience[app]" metascience app
 ```
 
-The interface is in Spanish and English (choose in the sidebar) and follows
+Without a terminal: download the installer for
+[Windows](https://github.com/pablosancheznunez/metascience-py/releases/latest/download/install-metascience-windows.bat)
+or [macOS](https://github.com/pablosancheznunez/metascience-py/releases/latest/download/install-metascience-mac.command)
+and double-click it. It installs what is needed and opens the studio; run it
+again to open the studio another day.
+
+The interface opens in English, with Spanish in the sidebar, and follows
 four steps. It looks like a research notebook: ink on millimetre paper, with
 a highlighter that marks only integrity signals.
 
@@ -24,12 +30,24 @@ a highlighter that marks only integrity signals.
 - **Example data**: 500 articles on paper mills and tortured phrases, to
   learn without downloading anything (also `ms.example_works()` in Python).
 - **Search OpenAlex**: words in titles and abstracts, years and type; the
-  most cited works or a random sample.
+  most cited works or a random sample. **Narrow by journal, institution or
+  topic**: type part of a name and pick from OpenAlex's suggestions
+  (`ms.suggest("sources", "scientometr")` in Python); country codes can be
+  several, separated by commas.
 - **Institution or country**: a ROR id or a country code.
 - **Files**: exports from Web of Science (plain text or tab-delimited),
   Scopus, Dimensions and The Lens (CSV), PubMed (PubMed/MEDLINE format,
   `.nbib` or `.txt`) and the `M` table of bibliometrix saved from R (CSV or
   Excel); several at once, deduplicated and completed with OpenAlex by DOI.
+  The Export step then shows **how the records were gathered**: what each
+  file brought, how many records were in more than one, and a flow diagram in
+  the manner of PRISMA (identified, duplicates removed, found in OpenAlex), as
+  PNG and SVG (`ms.import_report()` and `ms.import_flow()` in Python).
+- **My own spreadsheet**: any table of publications (Excel, CSV, with any
+  separator or encoding). Download the template or upload your own; the
+  studio guesses which column is the title, DOI, year, journal, authors…, you
+  check it, and the works can be completed with OpenAlex
+  (`ms.read_spreadsheet()`).
 - **List of DOIs**: paste them, one per line, or upload a file of DOIs, such
   as the `dois.txt` that scicomm studio writes with the research cited in a
   corpus of posts.
@@ -72,9 +90,21 @@ section with its references. In Python the same engine is
 | Integrity | Retractions, ORCID and funding per year; forensic screen |
 
 Networks are coloured by cluster (Louvain) and can be downloaded for
-VOSviewer, Gephi or Pajek.
+VOSviewer, Gephi or Pajek. The Themes tab also draws the **three-field plot**
+(authors, keywords and journals by default, or countries, institutions and
+topics), ready for a journal as PNG and SVG.
+
+Under every result, **What it means and how to report it** explains the
+measure in plain words, gives a sentence to adapt for the paper and names its
+limitations.
 
 ## 4. Export
+
+- **Paper draft (Word)**: give a working title and the studio writes a
+  `.docx` with an introduction to fill in, the methods with their references,
+  each result with a sentence, an APA table and a figure, the limitations and
+  the data availability statement. Figures download apart as PNG (300 dpi) and
+  SVG. The ready questions' zip carries the draft too.
 
 - **Excel** with the works and every table you computed, **CSV**, **RIS**
   (Zotero, EndNote, Mendeley, review tools), **BibTeX**, and the table `M` of

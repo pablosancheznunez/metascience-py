@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.8.0 (2026-12-21)
+
+- The studio is for writing papers:
+  - **Paper draft (Word)**: methods with references, a sentence, an APA table
+    and a figure for each result, limitations and data availability; figures
+    as PNG (300 dpi) and SVG. The ready questions' zip carries it too.
+  - **What it means and how to report it** under every result: the measure in
+    plain words, a sentence to adapt and its limitations.
+  - **Three-field plot** (authors, keywords, journals or other fields), as a
+    figure for print.
+- Imports:
+  - **Search builder**: narrow an OpenAlex search by journals, institutions and
+    topics picked from OpenAlex's suggestions (`suggest()`), and by several
+    countries.
+  - **Own spreadsheets** (`read_spreadsheet()`): any table of publications,
+    with the columns guessed and checked in the studio, and a template.
+  - **Import report and flow diagram**: what each export file brought, the
+    overlap between databases and the duplicates removed (`import_report()`),
+    and a PRISMA-style flow (`import_flow()`), drawn in the studio.
+- The studio opens in English (Spanish stays in the sidebar).
+- Installers for Windows and macOS are attached to every release.
+
 ## 0.7.0 (2026-12-18)
 
 - **Ready questions** in the studio: *Map of a field*, *Paper mill signals* and

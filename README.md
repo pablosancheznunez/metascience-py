@@ -32,10 +32,16 @@ and [Unpaywall](https://unpaywall.org).
   exports from Web of Science, Scopus, Dimensions, Lens and PubMed (completed
   with OpenAlex), the `M` table of bibliometrix, or the offline OpenAlex
   snapshot. `to_bibliometrix()` hands the data back to R.
-- **metascience studio**: a web interface in Spanish and English for people who do not
-  program: import, answer ready research questions in one click, and export to Excel,
-  RIS, BibTeX, bibliometrix, VOSviewer, Gephi, an HTML report, a draft methods section
-  and the equivalent Python code. One line: `uvx --from "metascience[app]" metascience app`.
+- **metascience studio**: a web interface (English, with Spanish) for people who do not
+  program: search OpenAlex with journal, institution and topic suggestions, or import
+  database exports and your own spreadsheets (with a PRISMA-style flow diagram); answer
+  ready research questions in one click; read what each result means and how to report
+  it; and download a **Word draft of the paper** with APA tables and figures, plus Excel,
+  RIS, BibTeX, bibliometrix, VOSviewer, Gephi, an HTML report and the equivalent Python
+  code. Installers to double-click for
+  [Windows](https://github.com/pablosancheznunez/metascience-py/releases/latest/download/install-metascience-windows.bat)
+  and [macOS](https://github.com/pablosancheznunez/metascience-py/releases/latest/download/install-metascience-mac.command),
+  or one line: `uvx --from "metascience[app]" metascience app`.
 - **AI assistants**: `metascience mcp` serves the package to Claude and other
   assistants through the Model Context Protocol, with every step written as code.
 - **Data quality**: checks to run before trusting any indicator, and an
