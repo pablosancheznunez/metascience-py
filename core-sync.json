@@ -1,9 +1,9 @@
 {
   "source": "contentcoding",
-  "commit": "0fa3fead05c4af47b3d14eb2cfc4e2b94ab43558",
+  "commit": "a33d8dce027ccc7aa100bcf7190cb3401fc5f679",
   "files": {
     "src/metascience/columns.py": "8bdaf5acb7fd3c84c9aafa6eb70beb019896dc7851eb6e3c2317c3ae851a0f52",
-    "src/metascience/paper.py": "08e979a631e55d41645760a78af8daa09a16f25c200384e79ea49222060094ce",
+    "src/metascience/paper.py": "16acdcde2154d4b6fcd7aa5cdb8f3d49c8e1f231541d9c4d9982c9768f5b53da",
     "src/metascience/texts.py": "37250e07f535ddc872f9301ae73870435b098bebd2b7d5c8d0a0b7a715a5087b"
   }
 }
