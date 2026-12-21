@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import csv
 import io
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -81,6 +82,17 @@ ALIASES: dict[str, dict[str, tuple[str, ...]]] = {
         "cited_by_count": ("tc",),
         "record_id": ("ut", "sr"),
     },
+    # Someone's own spreadsheet, once its columns are named as here (see read_spreadsheet).
+    "spreadsheet": {
+        "doi": ("doi",),
+        "title": ("title",),
+        "year": ("year",),
+        "source": ("source",),
+        "type": ("type",),
+        "authors": ("authors",),
+        "cited_by_count": ("cited_by_count",),
+        "record_id": ("record_id",),
+    },
     "wos": {
         "doi": ("di",),
         "title": ("ti",),
@@ -132,6 +144,39 @@ def read_export(path: str | Path, database: str | None = None) -> pd.DataFrame:
     out = _normalise(raw, database)
     return stamp(out, source=f"{database} export", query={"file": path.name},
                  n_records=len(out))
+
+
+#: What each column of :func:`read_spreadsheet` holds.
+SPREADSHEET_FIELDS: dict[str, str] = {
+    "doi": "DOI of the work (with or without https://doi.org/).",
+    "title": "Title.",
+    "year": "Year of publication.",
+    "source": "Journal, book or conference.",
+    "type": "Type of document (article, review…).",
+    "authors": "Authors, separated by semicolons.",
+    "cited_by_count": "Citations, as counted by your source.",
+    "record_id": "The record's identifier in your source.",
+}
+
+
+def read_spreadsheet(path: str | Path, columns: Mapping[str, str] | None = None) -> pd.DataFrame:
+    """Read your own spreadsheet of publications (Excel, CSV with any separator, JSON or Parquet).
+
+    ``columns`` says which of your columns is which field: ``{"Año": "year",
+    "Título": "title", "Revista": "source"}``; the fields are those of
+    :data:`SPREADSHEET_FIELDS`. Columns already named as a field need no
+    entry. The result is the common table of the export readers: complete it
+    with :func:`enrich` (it needs DOIs) to compute every indicator.
+    """
+    from .columns import read_spreadsheet as read_any
+
+    path = Path(path)
+    raw = read_any(path)
+    rename = {k: v for k, v in (columns or {}).items() if k in raw.columns}
+    raw = raw.drop(columns=[v for v in rename.values() if v in raw.columns and v not in rename])
+    out = _normalise(raw.rename(columns=rename), "spreadsheet")
+    query = {"file": path.name, "columns": dict(columns or {})}
+    return stamp(out, source="spreadsheet", query=query, n_records=len(out))
 
 
 def read_pubmed(path: str | Path) -> pd.DataFrame:
@@ -207,6 +252,67 @@ def read_exports(paths: list[str | Path], database: str | None = None) -> pd.Dat
     out = pd.concat([with_doi, without], ignore_index=True)
     return stamp(out, source="exports", query={"files": [Path(p).name for p in paths]},
                  n_records=len(out))
+
+
+def _key(frame: pd.DataFrame) -> pd.Series:
+    """The DOI of each record or, lacking it, its title in lower case (as read_exports dedupes)."""
+    title = "t:" + frame["title"].fillna("").astype(str).str.lower().str.strip()
+    return frame["doi"].where(frame["doi"].notna(), title)
+
+
+def import_report(paths: list[str | Path], database: str | None = None) -> pd.DataFrame:
+    """Return, for each export file, what it brings and how much it shares with the others.
+
+    Columns: ``file``, ``database``, ``records``, ``with_doi``,
+    ``duplicates_within`` (repeated in the same file), ``shared`` (also in
+    another file) and ``only_here`` (found in no other file): the counts a
+    paper reports when it merges Web of Science and Scopus.
+    """
+    frames = [read_export(p, database) for p in paths]
+    keys = [set(_key(f)) for f in frames]
+    rows = []
+    for path, frame, mine in zip(paths, frames, keys, strict=True):
+        others = set().union(*(k for k in keys if k is not mine))
+        rows.append({
+            "file": Path(path).name,
+            "database": frame["database"].iloc[0] if len(frame) else database,
+            "records": len(frame),
+            "with_doi": int(frame["doi"].notna().sum()),
+            "duplicates_within": int(len(frame) - len(mine)),
+            "shared": len(mine & others),
+            "only_here": len(mine - others),
+        })  # fmt: skip
+    return pd.DataFrame(rows)
+
+
+def import_flow(
+    paths: list[str | Path], works: pd.DataFrame | None = None, database: str | None = None
+) -> pd.DataFrame:
+    """Return the counts of a PRISMA-style flow: identified, duplicates, unique, found in OpenAlex.
+
+    ``works`` is the result of :func:`enrich`, when the records were completed
+    with OpenAlex (its ``matched`` column says which were found). Columns:
+    ``step``, ``n``; draw it with the studio's flow diagram or report it.
+    """
+    report = import_report(paths, database)
+    unique = len(read_exports(paths, database))
+    rows = [
+        {"step": f"identified: {r.database} ({r.file})", "n": int(r.records)}
+        for r in report.itertuples()
+    ]
+    total = int(report["records"].sum())
+    rows += [
+        {"step": "identified", "n": total},
+        {"step": "duplicates removed", "n": total - unique},
+        {"step": "unique records", "n": unique},
+    ]
+    if works is not None and "matched" in works:
+        found = int(works["matched"].fillna(False).astype(bool).sum())
+        rows += [
+            {"step": "not found in OpenAlex", "n": unique - found},
+            {"step": "found in OpenAlex", "n": found},
+        ]
+    return pd.DataFrame(rows)
 
 
 def detect_database(text: str) -> str:

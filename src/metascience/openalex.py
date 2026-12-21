@@ -557,3 +557,41 @@ def _flatten(
     if include_abstracts:
         row["abstract"] = abstract_from_index(work.get("abstract_inverted_index"))
     return row
+
+
+#: What :func:`suggest` looks for, and the filter of :func:`fetch_works` each one fills.
+SUGGEST_KINDS: dict[str, str] = {
+    "sources": "primary_location.source.id",
+    "institutions": "authorships.institutions.lineage",
+    "topics": "primary_topic.id",
+    "authors": "authorships.author.id",
+    "funders": "grants.funder",
+}
+
+
+def suggest(kind: str, text: str, *, client: OpenAlexClient | None = None) -> pd.DataFrame:
+    """Return the journals, institutions, topics, authors or funders whose name starts as ``text``.
+
+    ``kind`` is one of :data:`SUGGEST_KINDS`. The ``id`` column goes into
+    :func:`fetch_works`'s ``filters`` under the ``filter`` column, e.g.
+    ``filters={"primary_location.source.id": "S148561398"}``; several ids are
+    joined with ``"|"`` (any of them).
+    """
+    if kind not in SUGGEST_KINDS:
+        raise ValueError(f"kind must be one of {sorted(SUGGEST_KINDS)}")
+    columns = ["id", "name", "hint", "works", "filter"]
+    if len(text.strip()) < 2:
+        return pd.DataFrame(columns=columns)
+    client = client or OpenAlexClient()
+    page = client.get(f"autocomplete/{kind}", {"q": text.strip()})
+    rows = [
+        {
+            "id": str(r.get("id", "")).rsplit("/", 1)[-1],
+            "name": r.get("display_name"),
+            "hint": r.get("hint"),
+            "works": r.get("works_count"),
+            "filter": SUGGEST_KINDS[kind],
+        }
+        for r in page.get("results", [])
+    ]
+    return pd.DataFrame(rows, columns=columns)

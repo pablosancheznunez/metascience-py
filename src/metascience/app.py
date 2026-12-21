@@ -108,6 +108,71 @@ def table(df: pd.DataFrame | pd.Series, height: int | None = None) -> None:
         st.dataframe(df, hide_index=True)
 
 
+def pick_columns(frame: pd.DataFrame, roles: list[Any]) -> dict[str, str | None] | None:
+    """Ask which column of someone's spreadsheet is which; return the choice, or None while a required one is missing."""
+    from metascience.columns import apply_columns, guess_columns
+
+    guesses = guess_columns(frame, roles)
+    st.markdown(T("**¿Qué columna es cada cosa?** Lo he adivinado por los nombres y los valores; corrígelo si hace falta.",
+                  "**Which column is which?** Guessed from the names and values; correct it if needed."))  # fmt: skip
+    none = T("(ninguna)", "(none)")
+    options = [none, *map(str, frame.columns)]
+    mapping: dict[str, str | None] = {}
+    cells = st.columns(3)
+    for k, role in enumerate(roles):
+        guess = guesses.get(role.name)
+        label = T(*role.description).split(". ")[0].rstrip(".") + (" *" if role.required else "")
+        choice = cells[k % 3].selectbox(label, options, index=options.index(guess) if guess in options else 0,
+                                        key=f"column:{role.name}", help=T(*role.description))  # fmt: skip
+        mapping[role.name] = None if choice == none else choice
+    chosen = [r.name for r in roles if mapping[r.name]]
+    if chosen:
+        st.caption(T("Así se leerán las primeras filas:", "This is how the first rows will be read:"))
+        st.dataframe(apply_columns(frame.head(5), mapping)[chosen], hide_index=True)
+    missing = [T(*r.description).split(". ")[0].rstrip(".") for r in roles if r.required and not mapping[r.name]]
+    if missing:
+        st.warning(T("Falta indicar: ", "Still needed: ") + ", ".join(missing))
+        return None
+    return mapping
+
+
+def pick_entities(kind: str, label: str) -> dict[str, str]:
+    """Let someone type part of a name and choose journals, institutions or topics from OpenAlex; return id -> name."""
+    chosen: dict[str, str] = S.cache.setdefault(f"chosen:{kind}", {})
+    text = st.text_input(label, key=f"q:{kind}", placeholder=T("Escribe parte del nombre…", "Type part of the name…"))
+    found: dict[str, str] = {}
+    if len(text.strip()) >= 2:
+        key = f"suggest:{kind}:{text.strip().lower()}"
+        if key not in S.cache:
+            try:
+                S.cache[key] = ms.suggest(kind, text)
+            except Exception as e:  # noqa: BLE001
+                st.caption(f"OpenAlex: {e}")
+                S.cache[key] = ms.suggest(kind, "")
+        for row in S.cache[key].itertuples():
+            hint = str(row.hint or "")
+            hint = hint if len(hint) <= 50 else hint[:49] + "…"
+            found[row.id] = f"{row.name} ({hint}, {row.works:,} {T('obras', 'works')})" if hint else str(row.name)
+    names = {**chosen, **found}
+    picked = st.multiselect(T("Elegidos", "Chosen"), list(names), default=list(chosen),
+                            format_func=lambda i: names.get(i, i), label_visibility="collapsed",
+                            placeholder=T("Elige de la lista", "Choose from the list"),
+                            key=f"pick:{kind}:{'|'.join(names)}")  # new suggestions, new widget  # fmt: skip
+    chosen.clear()
+    chosen.update({i: names[i].split(" (")[0] for i in picked})
+    return chosen
+
+
+def search_filters(kinds: tuple[str, ...]) -> dict[str, str]:
+    """The OpenAlex filters of the journals, institutions and topics chosen with :func:`pick_entities`."""
+    out: dict[str, str] = {}
+    for kind in kinds:
+        ids = list(S.cache.get(f"chosen:{kind}", {}))
+        if ids:
+            out[ms.openalex.SUGGEST_KINDS[kind]] = "|".join(ids)
+    return out
+
+
 def has(*columns: str) -> bool:
     works = S.works
     return works is not None and all(c in works.columns for c in columns)
@@ -147,6 +212,52 @@ def dois_in(text: str) -> list[str]:
     return [x for x in lines if "10." in x]
 
 
+def own_spreadsheet() -> None:
+    """Read someone's own list of publications, with the columns they name."""
+    from metascience.columns import read_spreadsheet, template
+    from metascience.studio.roles import ROLES
+
+    st.caption(T("Una tabla tuya en Excel, CSV, JSON o Parquet, una fila por publicación. Con DOI se completa con "
+                 "OpenAlex y se pueden calcular todos los indicadores.",
+                 "A table of yours in Excel, CSV, JSON or Parquet, one row per publication. With DOIs it is "
+                 "completed with OpenAlex and every indicator can be computed."))  # fmt: skip
+    st.download_button(T("Plantilla vacía (Excel)", "Empty template (Excel)"), template(ROLES, S.lang),
+                       "metascience_template.xlsx")  # fmt: skip
+    upload = st.file_uploader(T("Tu hoja de cálculo", "Your spreadsheet"),
+                              type=["xlsx", "xls", "csv", "tsv", "txt", "json", "jsonl", "parquet"])  # fmt: skip
+    if upload is None:
+        return
+    try:
+        frame = read_spreadsheet(upload.getvalue(), upload.name)
+    except Exception as e:  # noqa: BLE001
+        st.error(T(f"No se pudo leer: {e}", f"Could not read it: {e}"))
+        return
+    mapping = pick_columns(frame, ROLES)
+    if mapping is None:
+        return
+    enrich = st.checkbox(T("Completar con OpenAlex por DOI (recomendado)", "Complete with OpenAlex by DOI (recommended)"),
+                         value=bool(mapping.get("doi")), disabled=not mapping.get("doi"))  # fmt: skip
+    if not st.button(T("Leer", "Read"), type="primary"):
+        return
+    columns = {column: role for role, column in mapping.items() if column and column != role}
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / upload.name
+        path.write_bytes(upload.getvalue())
+        exported = ms.read_spreadsheet(path, columns)
+    code = [f"exported = ms.read_spreadsheet({upload.name!r}, columns={columns!r})"]
+    works = exported
+    if enrich:
+        with st.spinner(T("Buscando en OpenAlex…", "Looking up OpenAlex…")):
+            works = ms.enrich(exported, include_references=True)
+        code.append("works = ms.enrich(exported, include_references=True)")
+        works = works[works["matched"]].reset_index(drop=True)
+        code.append('works = works[works["matched"]].reset_index(drop=True)')
+    else:
+        code.append("works = exported")
+    load(works, upload.name, code)
+    st.rerun()
+
+
 def page_import() -> None:
     st.header(T("Importar datos", "Import data"))
     st.write(T(
@@ -178,6 +289,16 @@ def page_import() -> None:
             st.rerun()
 
     elif source in (1, 2):
+        if source == 1:
+            with st.expander(T("Acotar por revista, institución o tema (opcional)",
+                               "Narrow by journal, institution or topic (optional)")):  # fmt: skip
+                pick_entities("sources", T("Revistas", "Journals"))
+                pick_entities("institutions", T("Instituciones", "Institutions"))
+                pick_entities("topics", T("Temas", "Topics"))
+            kinds: tuple[str, ...] = ("sources", "institutions", "topics")
+        else:
+            pick_entities("institutions", T("Institución (escribe parte del nombre)", "Institution (type part of the name)"))
+            kinds = ("institutions",)
         with st.form("openalex"):
             search = ror = country = ""
             if source == 1:
@@ -187,10 +308,10 @@ def page_import() -> None:
                     help=T("Usa comillas para frases y AND, OR, NOT.", "Quote phrases; use AND, OR, NOT."),
                 )
             else:
-                ror = st.text_input(T("ROR de la institución", "ROR id of the institution"),
-                                    help="https://ror.org")  # fmt: skip
-                country = st.text_input(T("…o código de país (ES, MX…)", "…or country code (ES, MX…)"),
-                                        max_chars=2)  # fmt: skip
+                ror = st.text_input(T("…o su ROR", "…or its ROR id"), help="https://ror.org")
+                country = st.text_input(T("…o códigos de país (ES, MX, PT…)", "…or country codes (ES, MX, PT…)"),
+                                        help=T("Separados por comas: cualquiera de ellos.",
+                                               "Separated by commas: any of them."))  # fmt: skip
             c1, c2, c3 = st.columns(3)
             start = c1.number_input(T("Desde", "From"), 1900, 2100, 2015)
             end = c2.number_input(T("Hasta", "To"), 1900, 2100, 2025)
@@ -210,10 +331,15 @@ def page_import() -> None:
                 args["search"] = search
             if ror:
                 args["ror"] = ror
-            if country:
-                args["filters"] = {"authorships.institutions.country_code": country.upper()}
-            if not (search or ror or country):
-                st.error(T("Escribe una búsqueda, un ROR o un país.", "Give a search, a ROR id or a country."))
+            filters = search_filters(kinds)
+            codes = "|".join(c.strip().upper() for c in country.replace(";", ",").split(",") if c.strip())
+            if codes:
+                filters["authorships.institutions.country_code"] = codes
+            if filters:
+                args["filters"] = filters
+            if not (search or ror or filters):
+                st.error(T("Escribe una búsqueda o elige una institución, revista, tema o país.",
+                           "Give a search or choose an institution, journal, topic or country."))  # fmt: skip
                 return
             args["sample" if sample else "max_works"] = int(limit)
             if refs:
@@ -227,10 +353,18 @@ def page_import() -> None:
                     st.error(f"OpenAlex: {e}")
                     return
             call = ", ".join(f"{k}={v!r}" for k, v in args.items())
-            load(works, search or ror or country.upper(), [f"works = ms.fetch_works({call})"])
+            named = [n for k in kinds for n in S.cache.get(f"chosen:{k}", {}).values()]
+            load(works, search or ror or ", ".join(named) or codes, [f"works = ms.fetch_works({call})"])
             st.rerun()
 
     elif source == 3:
+        own = st.radio(T("Tipo de archivo", "Kind of file"),
+                       [T("Exportación de una base de datos", "Export from a database"),
+                        T("Mi propia hoja de cálculo", "My own spreadsheet")], horizontal=True) != T(
+            "Exportación de una base de datos", "Export from a database")  # fmt: skip
+        if own:
+            own_spreadsheet()
+            return
         files = st.file_uploader(
             T("Exportaciones: Web of Science (texto plano o pestañas), Scopus, Dimensions o Lens (CSV), "
               "PubMed (formato PubMed/MEDLINE, .nbib o .txt) o la tabla M de bibliometrix (CSV o Excel)",
@@ -251,18 +385,24 @@ def page_import() -> None:
                     p.write_bytes(f.getvalue())
                     paths.append(p)
                 exported = ms.read_exports(paths)
-            names = [f.name for f in files]
-            code = [f"exported = ms.read_exports({names!r})"]
-            works = exported
+                names = [f.name for f in files]
+                code = [f"exported = ms.read_exports({names!r})"]
+                works = exported
+                if enrich:
+                    with st.spinner(T("Buscando en OpenAlex…", "Looking up OpenAlex…")):
+                        works = ms.enrich(exported, include_references=True)
+                    code.append("works = ms.enrich(exported, include_references=True)")
+                report = ms.import_report(paths)
+                flow = ms.import_flow(paths, works if enrich else None)
+            code += [f"import_report = ms.import_report({names!r})",
+                     f"import_flow = ms.import_flow({names!r}{', works' if enrich else ''})"]  # fmt: skip
             if enrich:
-                with st.spinner(T("Buscando en OpenAlex…", "Looking up OpenAlex…")):
-                    works = ms.enrich(exported, include_references=True)
-                code.append("works = ms.enrich(exported, include_references=True)")
                 works = works[works["matched"]].reset_index(drop=True)
                 code.append('works = works[works["matched"]].reset_index(drop=True)')
             else:
                 code.append("works = exported")
             load(works, ", ".join(names), code)
+            S.results.update({"import_report": report, "import_flow": flow})
             st.rerun()
 
     elif source == 4:
@@ -495,6 +635,7 @@ def tab_themes() -> None:
     groups = compute("cooccurrence_clusters", "cooccurrence_clusters = ms.clusters(cooccurrence)",
                      lambda: ms.clusters(edges))  # fmt: skip
     st.altair_chart(charts.network(edges, groups), width="stretch")
+    three_fields_section()
     if has("year"):
         st.subheader(T("Evolución temática", "Thematic evolution"))
         text = st.text_input(T("Años de corte (separados por comas)", "Cut years (comma separated)"), "2019, 2022")
@@ -513,6 +654,39 @@ def tab_themes() -> None:
             for period, themes in maps.items():
                 S.results[f"themes_{period}"] = themes
             table(flows.drop(columns=["items"], errors="ignore"))
+
+
+def three_fields_section() -> None:
+    """The three-field plot: who writes about what, and where."""
+    from metascience.studio.figures import FIELD_NAMES, three_field_figure
+
+    options = [f for f in FIELD_NAMES if f in S.works]
+    if len(options) < 3:
+        return
+    st.subheader(T("Gráfico de tres campos", "Three-field plot"))
+    names = {f: FIELD_NAMES[f][0 if S.lang == "es" else 1] for f in options}
+    defaults = [f for f in ("author_names", "keywords", "source") if f in options] or options[:3]
+    c1, c2, c3, c4 = st.columns(4)
+    picked = [c.selectbox(T(f"Columna {i + 1}", f"Column {i + 1}"), options, index=options.index(d),
+                          format_func=names.get, key=f"tf{i}")
+              for i, (c, d) in enumerate(zip((c1, c2, c3), defaults, strict=False))]  # fmt: skip
+    top = c4.number_input(T("Elementos por columna", "Items per column"), 5, 30, 12, key="tf_top")
+    if len(set(picked)) < len(picked):
+        st.info(T("Elige tres campos distintos.", "Choose three different fields."))
+        return
+    links = compute("three_fields", f"three_fields = ms.three_fields(works, {tuple(picked)!r}, top={top})",
+                    lambda: ms.three_fields(S.works, tuple(picked), top=top))  # fmt: skip
+    key = f"three_fields_figure:{tuple(picked)}:{top}:{S.lang}"
+    if key not in S.cache:
+        S.cache[key] = three_field_figure(links, title=T("Gráfico de tres campos", "Three-field plot"), lang=S.lang)
+    figure = S.cache[key]
+    if figure is None:
+        st.info(T("No hay vínculos entre esos campos.", "No links between those fields."))
+        return
+    st.image(figure.png)
+    f1, f2 = st.columns(2)
+    f1.download_button(T("Figura (PNG)", "Figure (PNG)"), figure.png, "three_fields.png", key="tf_png")
+    f2.download_button(T("Figura (SVG)", "Figure (SVG)"), figure.svg, "three_fields.svg", key="tf_svg")
 
 
 def tab_citations() -> None:
@@ -616,6 +790,42 @@ def page_analyse() -> None:
 # -- 4. export -------------------------------------------------------------------------------------
 
 
+def gathering_section() -> None:
+    """How the records were gathered: the per-database report and a PRISMA-style flow diagram."""
+    flow = S.results.get("import_flow")
+    if not isinstance(flow, pd.DataFrame):
+        return
+    from metascience.paper import flow_figure
+
+    st.subheader(T("Cómo se reunieron los registros", "How the records were gathered"))
+    databases = {"wos": "Web of Science", "scopus": "Scopus", "pubmed": "PubMed", "dimensions": "Dimensions",
+                 "lens": "Lens", "bibliometrix": "bibliometrix", "spreadsheet": T("hoja propia", "own spreadsheet")}
+    report = S.results.get("import_report")
+    if isinstance(report, pd.DataFrame):
+        heads = {"file": T("archivo", "file"), "database": T("base de datos", "database"),
+                 "records": T("registros", "records"), "with_doi": T("con DOI", "with DOI"),
+                 "duplicates_within": T("repetidos en el archivo", "repeated in the file"),
+                 "shared": T("también en otro archivo", "also in another file"),
+                 "only_here": T("solo en este", "only here")}
+        table(report.assign(database=report["database"].map(lambda d: databases.get(d, d))).rename(columns=heads))
+    n = flow.set_index("step")["n"]
+    per_db = [s.removeprefix("identified: ") for s in flow["step"] if s.startswith("identified: ")]
+    sources = "; ".join(f"{databases.get(s.split(' (')[0], s.split(' (')[0])} {int(n['identified: ' + s])}"
+                        for s in per_db)  # fmt: skip
+    steps = [(T("Registros identificados", "Records identified") + f"\n{sources}", int(n["identified"])),
+             (T("Registros tras quitar duplicados", "Records after removing duplicates"), int(n["unique records"]))]
+    removed = {0: (T("Duplicados eliminados", "Duplicates removed"), int(n["duplicates removed"]))}
+    if "found in OpenAlex" in n:
+        steps.append((T("Registros encontrados en OpenAlex y analizados", "Records found in OpenAlex and analysed"),
+                      int(n["found in OpenAlex"])))
+        removed[1] = (T("No encontrados en OpenAlex", "Not found in OpenAlex"), int(n["not found in OpenAlex"]))
+    figure = flow_figure(steps, removed, title=T("Diagrama de flujo", "Flow diagram"), lang=S.lang)
+    st.image(figure.png, width=560)
+    f1, f2 = st.columns(2)
+    f1.download_button(T("Diagrama (PNG)", "Diagram (PNG)"), figure.png, "flow_diagram.png")
+    f2.download_button(T("Diagrama (SVG)", "Diagram (SVG)"), figure.svg, "flow_diagram.svg")
+
+
 def paper_section(name: str, n: int) -> None:
     """The Word draft of the paper and its figures, written on request (it takes a few seconds)."""
     st.subheader(T("Borrador del artículo", "Paper draft"))
@@ -693,6 +903,7 @@ def page_export() -> None:
     else:
         st.caption(T("El informe necesita datos de OpenAlex.", "The report needs OpenAlex data."))
 
+    gathering_section()
     paper_section(name, len(works))
 
     st.subheader(T("Texto de métodos", "Methods text"))

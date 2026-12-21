@@ -25,10 +25,13 @@ from .forensics import (  # noqa: E402
 )
 from .importers import (  # noqa: E402
     enrich,
+    import_flow,
+    import_report,
     read_bibliometrix,
     read_export,
     read_exports,
     read_pubmed,
+    read_spreadsheet,
     to_bibliometrix,
 )
 from .indicators import h_index, normalised_citations, production, unit_impact  # noqa: E402
@@ -72,6 +75,7 @@ from .openalex import (  # noqa: E402
     fetch_citing_works,
     fetch_works,
     make_filters,
+    suggest,
     works_to_frame,
 )
 from .practices import (  # noqa: E402
@@ -110,6 +114,7 @@ __all__ = [
     "lotka",
     "thematic_evolution",
     "thematic_map",
+    "suggest",
     "three_fields",
     "catalog_info",
     "read_catalog",
@@ -129,8 +134,11 @@ __all__ = [
     "impact_summary",
     "list_breakdown",
     "read_bibliometrix",
+    "import_flow",
+    "import_report",
     "read_export",
     "read_exports",
+    "read_spreadsheet",
     "read_pubmed",
     "to_bibliometrix",
     "report",

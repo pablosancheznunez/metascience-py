@@ -36,6 +36,18 @@ METHODS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "failing that, by title.",
         (),
     ),
+    "read_spreadsheet": (
+        "Los registros se importaron de una hoja de cálculo propia, indicando qué columna contenía cada dato.",
+        "Records were imported from the authors' own spreadsheet, stating which column held each field.",
+        (),
+    ),
+    "import_flow": (
+        "El proceso de selección se resume en un diagrama de flujo al modo de PRISMA 2020 (Page et al., 2021): "
+        "registros identificados en cada base de datos, duplicados eliminados y registros analizados.",
+        "The selection process is summarised in a flow diagram in the manner of PRISMA 2020 (Page et al., 2021): "
+        "records identified in each database, duplicates removed and records analysed.",
+        ("prisma",),
+    ),
     "read_pubmed": (
         "Los registros se importaron de una exportación de PubMed en formato MEDLINE.",
         "Records were imported from a PubMed export in MEDLINE format.",
@@ -199,6 +211,8 @@ METHODS: dict[str, tuple[str, str, tuple[str, ...]]] = {
 }
 
 REFERENCES: dict[str, str] = {
+    "prisma": "Page, M. J., McKenzie, J. E., Bossuyt, P. M., et al. (2021). The PRISMA 2020 statement: An updated "
+    "guideline for reporting systematic reviews. BMJ, 372, n71. https://doi.org/10.1136/bmj.n71",
     "openalex": "Priem, J., Piwowar, H., & Orr, R. (2022). OpenAlex: A fully-open index of scholarly works, "
     "authors, venues, institutions, and concepts. arXiv:2205.01833.",
     "bibliometrix": "Aria, M., & Cuccurullo, C. (2017). bibliometrix: An R-tool for comprehensive science "

@@ -50,6 +50,43 @@ _NET = ("El mapa depende de los umbrales elegidos (número de nodos, normalizaci
         "groups. You name the groups when you interpret them.")  # fmt: skip
 
 EXPLAIN: dict[str, Explanation] = {
+    "three_fields": Explanation(
+        "Gráfico de tres campos", "Three-field plot",
+        "Tres columnas (por ejemplo autores, palabras clave y revistas) con los elementos más frecuentes de cada "
+        "una; cada banda une dos elementos que aparecen en las mismas obras, y su grosor es el número de obras.",
+        "Three columns (for example authors, keywords and journals) with the most frequent items of each; each "
+        "band joins two items found in the same works, and its width is the number of works.",
+        "«El gráfico de tres campos (Figura k) muestra que A y B publican sobre X sobre todo en la revista R».",
+        "\"The three-field plot (Figure k) shows that A and B write about X mostly in journal J.\"",
+        "Solo entran los elementos más frecuentes de cada columna, y una obra con varios autores o palabras "
+        "cuenta en varias bandas.",
+        "Only the most frequent items of each column enter, and a work with several authors or keywords counts "
+        "in several bands.",
+    ),
+    "import_report": Explanation(
+        "Aportación de cada base de datos", "What each database contributed",
+        "Cuántos registros trae cada archivo, cuántos tienen DOI, cuántos comparte con los demás y cuántos solo "
+        "están en él.",
+        "How many records each file brings, how many have a DOI, how many it shares with the others and how "
+        "many only it holds.",
+        "«Web of Science aportó n registros y Scopus m; k estaban en ambas y se contaron una vez».",
+        "\"Web of Science contributed n records and Scopus m; k were in both and were counted once.\"",
+        "Los duplicados se detectan por DOI y, sin DOI, por título exacto: variantes del título se cuelan.",
+        "Duplicates are detected by DOI and, without one, by exact title: variant titles slip through.",
+    ),
+    "import_flow": Explanation(
+        "Diagrama de flujo", "Flow diagram",
+        "Los pasos desde los registros identificados hasta los analizados, al modo de PRISMA.",
+        "The steps from the records identified to those analysed, in the manner of PRISMA.",
+        "«Se identificaron n registros; tras quitar d duplicados quedaron u, de los que f se encontraron en OpenAlex "
+        "(Figura 1)».",
+        "\"n records were identified; after removing d duplicates, u remained, of which f were found in OpenAlex "
+        "(Figure 1).\"",
+        "Un análisis bibliométrico no es una revisión sistemática: no hay cribado por título y resumen, y el "
+        "diagrama no sustituye a uno de PRISMA completo.",
+        "A bibliometric analysis is not a systematic review: there is no screening by title and abstract, and the "
+        "diagram does not replace a full PRISMA one.",
+    ),
     "frequencies": Explanation(
         "Frecuencias", "Frequencies",
         "Cuántas obras tiene cada fuente, autor, país o palabra clave: quién y qué domina el conjunto.",
@@ -320,6 +357,9 @@ MEASURE: dict[str, Measure] = {
     "self_citation": Measure(value="self_rate", label="openalex_id", share=True, figure=False, words=("tasa de autocita", "self-citation rate")),
     "journal_reciprocity": Measure(value="a_to_b", label="source_a", figure=False, words=("citas de A a B", "citations from A to B")),
     "productivity_spikes": Measure(value="ratio", label="id", figure=False, words=("salto de producción", "output ratio")),
+    "import_report": Measure(sentence=False, figure=False),
+    "three_fields": Measure(sentence=False, figure=False),
+    "import_flow": Measure(sentence=False, figure=False),
     "quality_report": Measure(value="n", label="flag"),
 }  # fmt: skip
 

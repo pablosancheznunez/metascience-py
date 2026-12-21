@@ -88,6 +88,7 @@ select = ["E", "F", "I", "UP", "B"]
 "src/metascience/mcp_server.py" = ["E501"]
 "src/metascience/studio/explain.py" = ["E501"]
 "src/metascience/studio/draft.py" = ["E501"]
+"src/metascience/studio/roles.py" = ["E501"]
 # A copy of contentcoding (see core-sync.json), which uses longer lines.
 "src/metascience/texts.py" = ["E501"]
 "src/metascience/paper.py" = ["E501"]

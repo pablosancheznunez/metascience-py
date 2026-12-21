@@ -233,3 +233,15 @@ def test_bibliometrix_round_trip(tmp_path):
     pytest.importorskip("openpyxl")
     m.to_excel(tmp_path / "M.xlsx", index=False)
     assert len(ms.read_export(tmp_path / "M.xlsx")) == 20
+
+
+def test_import_report_and_flow(tmp_path):
+    files = [write(tmp_path, "w.txt", WOS_TXT), write(tmp_path, "s.csv", SCOPUS_CSV)]
+    report = ms.import_report(files)
+    assert list(report["database"]) == ["wos", "scopus"]
+    parts = report["shared"] + report["only_here"] + report["duplicates_within"]
+    assert (parts == report["records"]).all()
+    flow = ms.import_flow(files).set_index("step")["n"]
+    assert flow["identified"] == report["records"].sum()
+    assert flow["unique records"] == 3
+    assert flow["identified"] - flow["duplicates removed"] == flow["unique records"]
