@@ -62,6 +62,7 @@ def test_recipe_skips_what_the_data_lack() -> None:
 def test_pack_carries_the_paper_draft() -> None:
     pytest.importorskip("docx")
     pytest.importorskip("matplotlib")
+    pytest.importorskip("openpyxl")
     recipe = RECIPES["open_access"] if "open_access" in RECIPES else next(iter(RECIPES.values()))
     works = ms.example_works()
     results, _ = run_recipe(recipe, works)
