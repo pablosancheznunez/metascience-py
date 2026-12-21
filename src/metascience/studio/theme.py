@@ -33,6 +33,8 @@ STREAMLIT_FLAGS = [
     f"--theme.backgroundColor={COLOURS['paper']}",
     f"--theme.secondaryBackgroundColor={COLOURS['sage']}",
     f"--theme.textColor={COLOURS['ink']}",
+    "--server.showEmailPrompt=false",
+    "--browser.gatherUsageStats=false",
 ]
 
 CSS = f"""

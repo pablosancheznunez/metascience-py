@@ -48,10 +48,10 @@ dependencies = [
 metascience = "metascience.cli:main"
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-cov", "ruff", "build"]
+dev = ["pytest>=8", "pytest-cov", "ruff", "build", "python-docx>=1.1,<2", "matplotlib>=3.7,<4"]
 docs = ["mkdocs-material>=9", "mkdocstrings[python]>=0.25"]
-app = ["streamlit>=1.40,<2", "openpyxl>=3.1,<4"]
-mcp = ["mcp>=1.2,<3", "openpyxl>=3.1,<4"]
+app = ["streamlit>=1.40,<2", "openpyxl>=3.1,<4", "python-docx>=1.1,<2", "matplotlib>=3.7,<4"]
+mcp = ["mcp>=1.2,<3", "openpyxl>=3.1,<4", "python-docx>=1.1,<2", "matplotlib>=3.7,<4"]
 images = ["image-archive>=0.3"]
 
 [project.urls]
@@ -86,5 +86,9 @@ select = ["E", "F", "I", "UP", "B"]
 "src/metascience/studio/methods.py" = ["E501"]
 "src/metascience/studio/recipes.py" = ["E501"]
 "src/metascience/mcp_server.py" = ["E501"]
+"src/metascience/studio/explain.py" = ["E501"]
+"src/metascience/studio/draft.py" = ["E501"]
 # A copy of contentcoding (see core-sync.json), which uses longer lines.
 "src/metascience/texts.py" = ["E501"]
+"src/metascience/paper.py" = ["E501"]
+"src/metascience/columns.py" = ["E501"]

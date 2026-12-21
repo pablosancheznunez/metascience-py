@@ -7,3 +7,9 @@ primaryColor = "#1F5F8B"
 backgroundColor = "#F5F8F7"
 secondaryBackgroundColor = "#E6EEEA"
 textColor = "#16324A"
+
+[server]
+showEmailPrompt = false
+
+[browser]
+gatherUsageStats = false

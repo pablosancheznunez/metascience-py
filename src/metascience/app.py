@@ -38,7 +38,7 @@ st.set_page_config(page_title="metascience studio", page_icon=":material/grid_on
 st.markdown(CSS, unsafe_allow_html=True)
 alt.theme.register("metascience", enable=True)(altair_theme)
 
-STATE: dict[str, Any] = {"lang": "es", "works": None, "code": [], "results": {}, "label": "", "cache": {}}
+STATE: dict[str, Any] = {"lang": "en", "works": None, "code": [], "results": {}, "label": "", "cache": {}}
 for key, value in STATE.items():
     if key not in st.session_state:
         st.session_state[key] = value if not isinstance(value, (list, dict)) else type(value)()
@@ -70,7 +70,32 @@ def compute(name: str, code: str, fn: Callable[[], Any]) -> Any:
     if isinstance(result, (pd.DataFrame, pd.Series)):
         S.results[name] = result
     record(code)
+    about(code, result)
     return result
+
+
+def about(code: str, result: Any = None) -> None:
+    """Explain a result: what it measures, a sentence to report it, its limits and what to watch in these data."""
+    from metascience.paper import warnings as data_warnings
+    from metascience.studio.explain import EXPLAIN, MEASURE, function_of
+
+    fn = function_of(code)
+    e = EXPLAIN.get(fn or "")
+    notes: list[str] = []
+    if isinstance(result, pd.DataFrame | pd.Series) and len(result):
+        try:
+            notes = data_warnings(result, S.lang, measure=MEASURE.get(fn or ""))
+        except Exception:  # a warning must never break the page
+            notes = []
+    if e is None and not notes:
+        return
+    with st.popover(T("Qué significa y cómo contarlo", "What it means and how to report it"), icon=":material/help:"):
+        if e is not None:
+            st.markdown(f"**{e.get('title', S.lang)}.** {e.get('what', S.lang)}")
+            st.markdown(f"**{T('En el artículo', 'In the paper')}:** {e.get('report', S.lang)}")
+            st.markdown(f"**{T('Limitaciones', 'Limitations')}:** {e.get('limits', S.lang)}")
+        for note in notes:
+            st.warning(note, icon=":material/warning:")
 
 
 def table(df: pd.DataFrame | pd.Series, height: int | None = None) -> None:
@@ -93,7 +118,7 @@ def has(*columns: str) -> bool:
 with st.sidebar:
     st.title("metascience studio")
     S.lang = {"Español": "es", "English": "en"}[
-        st.selectbox("Idioma · Language", ["Español", "English"], index=0 if S.lang == "es" else 1)
+        st.selectbox("Language · Idioma", ["English", "Español"], index=0 if S.lang == "en" else 1)
     ]
     steps = [T("1 · Importar", "1 · Import"), T("2 · Explorar", "2 · Explore"),
              T("3 · Analizar", "3 · Analyse"), T("4 · Exportar", "4 · Export")]  # fmt: skip
@@ -560,14 +585,18 @@ def ready_question() -> None:
         if step.name in results:
             with st.expander(T(*step.heading)):
                 value = results[step.name]
+                about(step.code, value)
                 if len(value):
                     table(value, height=300)
                 else:
                     st.caption(T("Nada que señalar con estos datos.", "Nothing to report with these data."))
-    pack = results_pack(recipe, S.works, results, S.code, lang=S.lang, skipped=skipped)
-    st.download_button(T("Descargar la respuesta (informe, tablas, código y métodos)",
-                         "Download the answer (report, tables, code and methods)"),
-                       pack, f"{recipe.id}.zip", key="recipe_pack")  # fmt: skip
+    packed = f"{key}:pack:{S.lang}"
+    if packed not in S.cache:
+        with st.spinner(T("Escribiendo el borrador del artículo…", "Writing the paper draft…")):
+            S.cache[packed] = results_pack(recipe, S.works, results, S.code, lang=S.lang, skipped=skipped)
+    st.download_button(T("Descargar la respuesta (informe, tablas, código, métodos y borrador en Word)",
+                         "Download the answer (report, tables, code, methods and Word draft)"),
+                       S.cache[packed], f"{recipe.id}.zip", key="recipe_pack")  # fmt: skip
     st.divider()
 
 
@@ -585,6 +614,37 @@ def page_analyse() -> None:
 
 
 # -- 4. export -------------------------------------------------------------------------------------
+
+
+def paper_section(name: str, n: int) -> None:
+    """The Word draft of the paper and its figures, written on request (it takes a few seconds)."""
+    st.subheader(T("Borrador del artículo", "Paper draft"))
+    st.write(T(
+        "Un documento de Word con el método y sus referencias, una frase, una tabla APA y una figura para cada "
+        "resultado, las limitaciones y la disponibilidad de datos. Ábrelo, corrígelo y escribe lo que falta.",
+        "A Word document with the method and its references, a sentence, an APA table and a figure for each "
+        "result, the limitations and the data availability statement. Open it, correct it and write what is missing.",
+    ))  # fmt: skip
+    tables = [v for v in S.results.values() if isinstance(v, pd.DataFrame | pd.Series)]
+    if not tables:
+        st.caption(T("Calcula algún análisis en el paso 3 para tener resultados que contar.",
+                     "Run an analysis in step 3 to have results to report."))  # fmt: skip
+        return
+    title = st.text_input(T("Título provisional", "Working title"), S.label or "", key="paper_title")
+    key = f"paper:{S.lang}:{title}:{len(S.code)}:{','.join(S.results)}"
+    if key not in S.cache and st.button(T("Escribir el borrador", "Write the draft"), type="primary"):
+        from metascience.studio.draft import figures_zip, paper_draft
+
+        with st.spinner(T("Escribiendo el borrador, las tablas y las figuras…", "Writing the draft, tables and figures…")):
+            S.cache[key] = (
+                paper_draft(S.results, S.code, n=n, lang=S.lang, title=title or None),
+                figures_zip(S.results, S.code, lang=S.lang),
+            )
+    if key in S.cache:
+        doc, figs = S.cache[key]
+        d1, d2 = st.columns(2)
+        d1.download_button(T("Borrador (Word)", "Draft (Word)"), doc, f"{name}_paper.docx", type="primary")
+        d2.download_button(T("Figuras (PNG y SVG)", "Figures (PNG and SVG)"), figs, f"{name}_figures.zip")
 
 
 def page_export() -> None:
@@ -632,6 +692,8 @@ def page_export() -> None:
                            f"{name}_report.html")  # fmt: skip
     else:
         st.caption(T("El informe necesita datos de OpenAlex.", "The report needs OpenAlex data."))
+
+    paper_section(name, len(works))
 
     st.subheader(T("Texto de métodos", "Methods text"))
     st.write(T(
