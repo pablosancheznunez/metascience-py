@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
@@ -202,7 +203,7 @@ def hyperprolific_authors(
         counts = client.group_counts(flt, "publication_year")
         for year, n in counts.items():
             if n > threshold:
-                rows.append({"author_id": author_id, "year": int(year), "works": int(n),
+                rows.append({"author_id": author_id, "year": int(str(year)), "works": int(n),
                              "works_in_this_set": int(local_n)})
     out = pd.DataFrame(rows, columns=["author_id", "year", "works", "works_in_this_set"])
     out = out.sort_values(["works"], ascending=False).reset_index(drop=True)
@@ -331,7 +332,7 @@ def forensic_screen(
     """
     signals: dict[str, list[str]] = {}
 
-    def add(ids, label):
+    def add(ids: Any, label: str) -> None:
         for i in ids:
             signals.setdefault(i, []).append(label)
 
@@ -612,7 +613,7 @@ def figure_reuse(
     except ImportError as e:  # pragma: no cover - depends on the extra
         raise ImportError('figure_reuse needs: pip install "metascience[images]"') from e
     _require(figures, ["figure_id", "openalex_id"])
-    opts = {"robust": True, "verify": True, **kwargs}
+    opts: dict[str, Any] = {"robust": True, "verify": True, **kwargs}
     table = figures.rename(columns={"figure_id": "photo_id"})
     pairs = duplicates(table, legal_basis=legal_basis, **opts)
     owner = dict(

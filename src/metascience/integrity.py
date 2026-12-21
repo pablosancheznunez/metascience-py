@@ -8,6 +8,8 @@ is a signal, not a verdict about the authors.
 
 from __future__ import annotations
 
+from typing import Any
+
 import pandas as pd
 
 from ._http import batched
@@ -118,7 +120,7 @@ def cited_retracted(
     unique_refs = sorted(set(refs["referenced_works"]))
 
     client = client or OpenAlexClient()
-    found = []
+    found: list[Any] = []
     for batch in batched(unique_refs, batch_size):
         flt = {"openalex": batch, "is_retracted": True}
         found.extend(client.iter_works(flt, per_page=batch_size,

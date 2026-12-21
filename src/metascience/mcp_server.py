@@ -213,7 +213,7 @@ def build_server(assistant: Assistant | None = None) -> Any:
     try:  # mcp 2
         from mcp.server.mcpserver import MCPServer as Server
     except ImportError:  # mcp 1
-        from mcp.server.fastmcp import FastMCP as Server
+        from mcp.server.fastmcp import FastMCP as Server  # type: ignore[no-redef,attr-defined,unused-ignore]
 
     helper = assistant or Assistant()
     server = Server("metascience", instructions=INSTRUCTIONS)

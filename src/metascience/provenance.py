@@ -37,7 +37,7 @@ def stamp(obj: T, *, source: str, query: dict[str, Any], **extra: Any) -> T:
 
 def inherit(out: T, src: pd.DataFrame | pd.Series, step: str) -> T:
     """Copy the provenance of ``src`` to a derived table, noting the step applied."""
-    info = provenance(src)
+    info: dict[str, Any] = provenance(src)
     if info:
         info["derived_by"] = [*info.get("derived_by", []), step]
         out.attrs["provenance"] = info

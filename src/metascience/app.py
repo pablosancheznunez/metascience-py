@@ -36,7 +36,7 @@ from metascience.studio.theme import CSS, altair_theme
 
 st.set_page_config(page_title="metascience studio", page_icon=":material/grid_on:", layout="wide")
 st.markdown(CSS, unsafe_allow_html=True)
-alt.theme.register("metascience", enable=True)(altair_theme)
+alt.theme.register("metascience", enable=True)(altair_theme)  # type: ignore[arg-type]
 
 STATE: dict[str, Any] = {"lang": "en", "works": None, "code": [], "results": {}, "label": "", "cache": {}}
 for key, value in STATE.items():
@@ -183,11 +183,11 @@ def has(*columns: str) -> bool:
 with st.sidebar:
     st.title("metascience studio")
     S.lang = {"Español": "es", "English": "en"}[
-        st.selectbox("Language · Idioma", ["English", "Español"], index=0 if S.lang == "en" else 1)
+        st.selectbox("Language · Idioma", ["English", "Español"], index=0 if S.lang == "en" else 1) or "English"
     ]
     steps = [T("1 · Importar", "1 · Import"), T("2 · Explorar", "2 · Explore"),
              T("3 · Analizar", "3 · Analyse"), T("4 · Exportar", "4 · Export")]  # fmt: skip
-    step = steps.index(st.radio(T("Paso", "Step"), steps, label_visibility="collapsed"))
+    step = steps.index(st.radio(T("Paso", "Step"), steps, label_visibility="collapsed") or steps[0])
     if S.works is not None:
         st.success(T(f"{len(S.works):,} obras cargadas", f"{len(S.works):,} works loaded"))
         st.caption(S.label)
@@ -274,7 +274,7 @@ def page_import() -> None:
         T("Lista de DOI", "List of DOIs"),
         T("Abrir un proyecto", "Open a project"),
     ]
-    source = options.index(st.radio(T("Origen", "Source"), options, horizontal=True))
+    source = options.index(st.radio(T("Origen", "Source"), options, horizontal=True) or options[0])
 
     if source == 0:
         st.write(T(
@@ -521,7 +521,7 @@ def tab_production() -> None:
         if col in works:
             var = f"top_{col}"
             f = compute(var, f'{var} = ms.frequencies(works, "{col}", top=20)',
-                        lambda col=col: ms.frequencies(S.works, col, top=20))  # fmt: skip
+                        lambda col=col: ms.frequencies(S.works, col, top=20))  # type: ignore[misc]  # fmt: skip
             box.altair_chart(charts.bars(f, "item", "n", label), width="stretch")
     if need("source"):
         st.subheader(T("Ley de Bradford: el núcleo de fuentes", "Bradford's law: the core sources"))
@@ -584,7 +584,7 @@ def tab_collaboration() -> None:
     levels = {T("Países", "Countries"): "countries", T("Instituciones", "Institutions"): "institutions",
               T("Autores", "Authors"): "author_names"}  # fmt: skip
     choice = st.radio(T("Red de colaboración entre", "Collaboration network of"), list(levels), horizontal=True)
-    level = levels[choice]
+    level = levels[choice or next(iter(levels))]
     column = {"countries": "countries", "institutions": "institution_ids", "author_names": "author_names"}[level]
     if not need(column):
         return
@@ -602,7 +602,7 @@ def tab_themes() -> None:
         need("keywords")
         return
     c1, c2, c3 = st.columns(3)
-    column = c1.selectbox(T("Términos", "Terms"), options)
+    column = c1.selectbox(T("Términos", "Terms"), options) or options[0]
     min_count = c2.number_input(T("Frecuencia mínima", "Minimum frequency"), 1, 50, 2)
     resolution = c3.slider(T("Resolución (más = más temas)", "Resolution (more = more themes)"), 0.5, 2.0, 1.0, 0.1)
     st.subheader(T("Mapa temático", "Thematic map"))
@@ -668,7 +668,7 @@ def three_fields_section() -> None:
     defaults = [f for f in ("author_names", "keywords", "source") if f in options] or options[:3]
     c1, c2, c3, c4 = st.columns(4)
     picked = [c.selectbox(T(f"Columna {i + 1}", f"Column {i + 1}"), options, index=options.index(d),
-                          format_func=names.get, key=f"tf{i}")
+                          format_func=lambda f: names.get(f, f), key=f"tf{i}") or d
               for i, (c, d) in enumerate(zip((c1, c2, c3), defaults, strict=False))]  # fmt: skip
     top = c4.number_input(T("Elementos por columna", "Items per column"), 5, 30, 12, key="tf_top")
     if len(set(picked)) < len(picked):
@@ -694,7 +694,7 @@ def tab_citations() -> None:
         return
     kinds = [T("Cocitación (la base intelectual)", "Co-citation (intellectual base)"),
              T("Acoplamiento (el frente de investigación)", "Coupling (research front)")]  # fmt: skip
-    if kinds.index(st.radio(T("Red", "Network"), kinds, horizontal=True)) == 0:
+    if kinds.index(st.radio(T("Red", "Network"), kinds, horizontal=True) or kinds[0]) == 0:
         top = st.slider(T("Obras citadas", "Cited works"), 20, 200, 60, key="cocit_top")
         edges = compute("cocitation", f'cocitation = ms.cocitation(works, top={top}, normalise="association")',
                         lambda: ms.cocitation(S.works, top=top, normalise="association"))  # fmt: skip
@@ -735,7 +735,7 @@ def ready_question() -> None:
     """One click runs every analysis that answers a research question."""
     st.subheader(T("Responder una pregunta", "Answer a question"))
     recipes = {T(*r.title): r for r in RECIPES.values()}
-    recipe = recipes[st.selectbox(T("Pregunta", "Question"), list(recipes), key="recipe")]
+    recipe = recipes[st.selectbox(T("Pregunta", "Question"), list(recipes), key="recipe") or next(iter(recipes))]
     st.caption(T(*recipe.question))
     key = f"recipe:{recipe.id}"
     if st.button(T("Responder", "Answer"), type="primary"):
@@ -889,8 +889,8 @@ def page_export() -> None:
     st.subheader(T("Redes", "Networks"))
     if networks:
         n1, n2, n3 = st.columns(3)
-        net = n1.selectbox(T("Red", "Network"), networks)
-        fmt = n2.selectbox(T("Formato", "Format"), ["vosviewer", "gephi", "pajek"])
+        net = n1.selectbox(T("Red", "Network"), networks) or networks[0]
+        fmt = n2.selectbox(T("Formato", "Format"), ["vosviewer", "gephi", "pajek"]) or "vosviewer"
         n3.download_button(T("Descargar", "Download"), network_zip(S.results[net], fmt), f"{net}_{fmt}.zip")
         record(f'ms.export_network({net}, "{net}", format="{fmt}")')
     else:

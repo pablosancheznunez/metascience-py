@@ -6,7 +6,7 @@ import html
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pandas as pd
 
@@ -65,7 +65,7 @@ def build_report(works: pd.DataFrame, title: str = "Metascience report",
                  by: str = "year") -> str:
     """Build a self-contained HTML report from a works table."""
     oa_status = oa_breakdown(works, by=by)
-    oa_ci = oa_rate(works, by=by, ci=True)
+    oa_ci = cast(pd.DataFrame, oa_rate(works, by=by, ci=True))
     oa_table = oa_status.join(oa_ci[["oa_rate", "ci_low", "ci_high"]])
     statuses = [c for c in oa_status.columns if c != "n"]
     sections = [

@@ -543,7 +543,7 @@ def _flatten(
         "source_suspected_hijacked": src.get("is_suspected_hijacked"),
         "author_ids": [short_id((a.get("author") or {}).get("id")) for a in authorships
                        if (a.get("author") or {}).get("id")],
-        "institution_ids": sorted({short_id(i.get("id")) for a in authorships
+        "institution_ids": sorted({str(short_id(i.get("id"))) for a in authorships
                                    for i in a.get("institutions") or [] if i.get("id")}),
         "countries": sorted({c for a in authorships for c in a.get("countries") or []}),
         "max_affiliations_per_author": max(

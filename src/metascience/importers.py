@@ -297,7 +297,7 @@ def import_flow(
     report = import_report(paths, database)
     unique = len(read_exports(paths, database))
     rows = [
-        {"step": f"identified: {r.database} ({r.file})", "n": int(r.records)}
+        {"step": f"identified: {r.database} ({r.file})", "n": int(str(r.records))}
         for r in report.itertuples()
     ]
     total = int(report["records"].sum())
@@ -378,7 +378,9 @@ def _is_wos_plaintext(text: str) -> bool:
 
 
 def _read_wos_plaintext(text: str) -> pd.DataFrame:
-    records, current, tag = [], {}, None
+    records: list[dict[str, Any]] = []
+    current: dict[str, Any] = {}
+    tag: str | None = None
     for line in text.splitlines():
         if not line.strip():
             continue

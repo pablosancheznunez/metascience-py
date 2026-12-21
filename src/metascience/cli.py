@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Sequence
+from typing import cast
 
 import pandas as pd
 
@@ -174,7 +175,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             works = fetch_works(**scope)
             table = oa_breakdown(works, by="year" if args.by_year else None,
                                  share=not args.counts)
-            rate = oa_rate(works, by="year" if args.by_year else None, ci=True)
+            rate = cast(pd.DataFrame, oa_rate(works, by="year" if args.by_year else None, ci=True))
             table = table.join(rate[["oa_rate", "ci_low", "ci_high"]])
         else:
             counts = oa_counts(by_year=args.by_year, **scope)

@@ -6,7 +6,7 @@ so the charts can also be used in a notebook.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 import altair as alt
 import networkx as nx
@@ -151,7 +151,7 @@ def network(
     for s, t, w in edges[["source", "target", "weight"]].itertuples(index=False, name=None):
         g.add_edge(str(s), str(t), weight=float(w))
     if g.number_of_nodes() == 0:
-        return alt.layer(alt.Chart(pd.DataFrame({"x": []})).mark_point())
+        return cast(alt.LayerChart, alt.layer(alt.Chart(pd.DataFrame({"x": []})).mark_point()))
     pos: dict[Any, Any] = nx.spring_layout(
         g, seed=seed, weight="weight", k=2.0 / max(g.number_of_nodes(), 1) ** 0.5, iterations=100
     )

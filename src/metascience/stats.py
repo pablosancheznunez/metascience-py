@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from statistics import NormalDist
+from typing import Any
 
 import numpy as np
 import pandas as pd
 
 
-def wilson_ci(k, n, level: float = 0.95):
+def wilson_ci(k: Any, n: Any, level: float = 0.95) -> tuple[Any, Any]:
     """Wilson score interval for a proportion ``k / n``.
 
     Works on scalars, arrays and :class:`pandas.Series`. Where ``n`` is 0 the
@@ -41,7 +42,7 @@ def wilson_ci(k, n, level: float = 0.95):
     return low, high
 
 
-def proportion_table(k, n, level: float = 0.95, name: str = "rate") -> pd.DataFrame:
+def proportion_table(k: Any, n: Any, level: float = 0.95, name: str = "rate") -> pd.DataFrame:
     """Table with ``k``, ``n``, the proportion and its Wilson interval."""
     k = pd.Series(k) if not isinstance(k, pd.Series) else k
     n = pd.Series(n, index=k.index) if not isinstance(n, pd.Series) else n

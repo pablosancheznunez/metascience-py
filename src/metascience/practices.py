@@ -7,6 +7,8 @@ All functions work on the table from :func:`metascience.fetch_works` and accept
 
 from __future__ import annotations
 
+from typing import Any
+
 import pandas as pd
 
 from .openaccess import _as_list, _require
@@ -14,13 +16,13 @@ from .provenance import inherit
 from .stats import wilson_ci
 
 
-def _groups(works: pd.DataFrame, by: str | list[str] | None):
+def _groups(works: pd.DataFrame, by: str | list[str] | None) -> Any:
     if by is None:
         return works.assign(_all="all").groupby("_all")
     return works.groupby(by)
 
 
-def _finish(out: pd.DataFrame, works: pd.DataFrame, by, step: str) -> pd.DataFrame:
+def _finish(out: pd.DataFrame, works: pd.DataFrame, by: Any, step: str) -> pd.DataFrame:
     if by is None:
         out.index.name = None
     return inherit(out, works, step)
@@ -151,7 +153,8 @@ def list_breakdown(
     if top is not None:
         counts = counts.head(top)
     if share:
-        counts = counts / len(works) if len(works) else counts.astype(float)
+        shares = counts / len(works) if len(works) else counts.astype(float)
+        return inherit(shares.rename("share"), works, f"list_breakdown({column!r})")
     return inherit(counts.rename("share" if share else "n"), works,
                    f"list_breakdown({column!r})")
 
@@ -163,6 +166,6 @@ def topic_breakdown(works: pd.DataFrame, level: str = "field", *,
     if level not in ("domain", "field", "subfield", "topic"):
         raise ValueError("level must be domain, field, subfield or topic")
     _require(works, [level])
-    counts = works[level].fillna("unknown").value_counts(normalize=share)
+    counts = works[level].fillna("unknown").value_counts(normalize=bool(share))  # type: ignore[call-overload]
     return inherit(counts.rename("share" if share else "n"), works,
                    f"topic_breakdown({level!r})")

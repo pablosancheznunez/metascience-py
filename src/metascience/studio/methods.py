@@ -301,6 +301,6 @@ def methods_text(
         "## Referencias" if es else "## References",
         "",
     ]
-    refs = sorted([references[k] for k in keys if k in references] + [citation or cite()])
-    lines += [f"- {r}" for r in refs]
+    cited = sorted([references[k] for k in keys if k in references] + [citation or cite()])
+    lines += [f"- {r}" for r in cited]
     return "\n".join(lines) + "\n"

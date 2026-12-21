@@ -83,7 +83,7 @@ def oa_rate(
 def license_breakdown(works: pd.DataFrame, *, share: bool = True) -> pd.Series:
     """Licences of the best open access copy (``None`` becomes ``"no license"``)."""
     _require(works, ["license"])
-    counts = works["license"].fillna("no license").value_counts(normalize=share)
+    counts = works["license"].fillna("no license").value_counts(normalize=bool(share))  # type: ignore[call-overload]
     return counts.rename("share" if share else "n")
 
 
