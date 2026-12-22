@@ -180,14 +180,15 @@ def has(*columns: str) -> bool:
 
 def reference_section() -> None:
     """Show which reference tables are in use and let the person update them, without a new release."""
-    with st.expander(T("Datos de referencia", "Reference data"), icon=":material/update:"):
+    with st.expander(T("Datos de referencia", "Reference data")):
         info = ms.catalog_info()
         dates = info.loc[info["source"] == "updated", "retrieved"].dropna()
+        newest = str(dates.max())[:10]
         st.caption(
             T("Las tablas que usa metascience: las frases torturadas que delatan textos fabricados.", "The tables metascience uses: tortured phrases that give away fabricated texts.")
             + " "
             + (
-                T(f"Actualizadas el {dates.max()[:10]}.", f"Updated on {dates.max()[:10]}.")
+                T(f"Actualizadas el {newest}.", f"Updated on {newest}.")
                 if len(dates)
                 else T("Son las que vinieron con el programa.", "They are the ones that came with the program.")
             )
@@ -279,14 +280,14 @@ def dois_in(text: str) -> list[str]:
     return [x for x in lines if "10." in x]
 
 
-def complete(exported: pd.DataFrame) -> pd.DataFrame | None:
-    """Complete records with OpenAlex; if it does not answer, say so and return None, to go on with the export."""
+def complete(exported: pd.DataFrame) -> tuple[pd.DataFrame, bool]:
+    """Complete records with OpenAlex; if it does not answer, return them as they are, and False."""
     try:
         with st.spinner(T("Buscando en OpenAlex…", "Looking up OpenAlex…")):
-            return ms.enrich(exported, include_references=True)
+            return ms.enrich(exported, include_references=True), True
     except Exception as e:  # noqa: BLE001
         S.failed = str(e)
-        return None
+        return exported, False
 
 
 def own_spreadsheet() -> None:
@@ -324,8 +325,7 @@ def own_spreadsheet() -> None:
     code = [f"exported = ms.read_spreadsheet({upload.name!r}, columns={columns!r})"]
     works = exported
     if enrich:
-        works = complete(exported)
-        enrich = works is not None
+        works, enrich = complete(exported)
     if enrich:
         code.append("works = ms.enrich(exported, include_references=True)")
         works = works[works["matched"]].reset_index(drop=True)
@@ -468,8 +468,7 @@ def page_import() -> None:
                 code = [f"exported = ms.read_exports({names!r})"]
                 works = exported
                 if enrich:
-                    works = complete(exported)
-                    enrich = works is not None
+                    works, enrich = complete(exported)
                 if enrich:
                     code.append("works = ms.enrich(exported, include_references=True)")
                 report = ms.import_report(paths)

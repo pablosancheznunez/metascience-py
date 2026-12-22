@@ -106,3 +106,21 @@ def test_openalex_down_leaves_the_studio_working(monkeypatch) -> None:
     assert not at.exception, at.exception
     assert "503" in at.error[0].value and any("still here" in i.value for i in at.info)
     assert "500" in at.sidebar.success[0].value
+
+
+def test_openalex_down_still_loads_the_export(monkeypatch) -> None:
+    import metascience as ms
+
+    def down(*args, **kwargs):
+        raise RuntimeError("503")
+
+    monkeypatch.setattr(ms, "enrich", down)
+    at = start()
+    at.radio[0].set_value(at.radio[0].options[3]).run()
+    scopus = (b"Authors,Title,Year,Source title,Cited by,DOI,EID\n"
+              b"Doe J.,A paper,2020,A journal,3,10.1000/x,2-s2.0-1\n")  # fmt: skip
+    at.file_uploader[0].upload("scopus.csv", scopus, "text/csv").run()
+    next(b for b in at.main.button if b.label == "Read").click().run()
+    assert not at.exception, at.exception
+    assert "loaded" in at.sidebar.success[0].value
+    assert any("did not answer" in w.value for w in at.sidebar.warning)
