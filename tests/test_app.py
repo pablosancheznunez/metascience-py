@@ -124,3 +124,18 @@ def test_openalex_down_still_loads_the_export(monkeypatch) -> None:
     assert not at.exception, at.exception
     assert "loaded" in at.sidebar.success[0].value
     assert any("did not answer" in w.value for w in at.sidebar.warning)
+
+
+def test_methods_name_the_updated_tables(monkeypatch) -> None:
+    import pandas as pd
+
+    import metascience as pkg
+
+    row = {"catalog": "x.csv", "source": "updated",
+           "retrieved": "2026-12-22T09:00:00", "sha256": "ab" * 32}  # fmt: skip
+    monkeypatch.setattr(pkg, "catalog_info", lambda: pd.DataFrame([row]))
+    at = start()
+    at.button[0].click().run()  # load the example
+    at.sidebar.radio[0].set_value(at.sidebar.radio[0].options[-1]).run()
+    assert not at.exception, at.exception
+    assert any("x.csv (2026-12-22, SHA-256 abababababab)" in m.value for m in at.markdown)
