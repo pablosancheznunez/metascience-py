@@ -29,7 +29,7 @@ from typing import Any
 
 import pandas as pd
 
-from .catalogs import read_catalog
+from .catalogs import on_change, read_catalog
 from .openaccess import _require
 from .openalex import OpenAlexClient, short_id
 from .provenance import inherit, stamp
@@ -40,12 +40,19 @@ from .stats import wilson_ci
 #: tools, typical of paper-mill output. It is the catalog ``tortured_phrases.csv``,
 #: which :func:`metascience.update_catalogs` keeps up to date without a new
 #: release. Extend it with :func:`load_phrases`.
-TORTURED_PHRASES: dict[str, str] = {
-    str(p).strip().lower(): str(e).strip()
-    for p, e in read_catalog("tortured_phrases.csv")[["phrase", "expected"]].fillna("").itertuples(
-        index=False
+TORTURED_PHRASES: dict[str, str] = {}
+
+
+@on_change
+def _load_phrases() -> None:
+    table = read_catalog("tortured_phrases.csv")[["phrase", "expected"]].fillna("")
+    TORTURED_PHRASES.clear()
+    TORTURED_PHRASES.update(
+        {str(p).strip().lower(): str(e).strip() for p, e in table.itertuples(index=False)}
     )
-}
+
+
+_load_phrases()
 
 #: Ioannidis et al. (2018): more than 72 papers in a year, one every 5 days.
 HYPERPROLIFIC_THRESHOLD = 72

@@ -10,7 +10,13 @@ export PATH="$HOME/.local/bin:$PATH"
 if ! command -v uv >/dev/null 2>&1; then
   curl -LsSf https://astral.sh/uv/install.sh | sh
 fi
-if ! uv tool install --upgrade --python 3.12 "metascience[app]"; then
+# First with the versions metascience was tested with; if that fails, with the latest ones.
+tested="$(mktemp -d)/constraints.txt"
+install_tested() {
+  curl -fsSL -o "$tested" https://raw.githubusercontent.com/pablosancheznunez/metascience-py/main/install/constraints.txt &&
+    uv tool install --upgrade --python 3.12 --constraints "$tested" "metascience[app]"
+}
+if ! install_tested && ! uv tool install --upgrade --python 3.12 "metascience[app]"; then
   echo
   echo "  Installation failed. Check the internet connection and try again."
   read -r -p "  Press Enter to close "

@@ -72,3 +72,37 @@ def test_paper_draft() -> None:
     assert not at.exception, at.exception
     labels = [b.label for b in at.get("download_button")]
     assert "Draft (Word)" in labels and "Figures (PNG and SVG)" in labels
+
+
+def test_reference_data_can_be_updated(monkeypatch, tmp_path) -> None:
+    import pandas as pd
+
+    import metascience as pkg
+
+    monkeypatch.setenv("METASCIENCE_DATA", str(tmp_path))
+    answers = iter([["updated"], ["not updated: timeout"], ["not updated: its columns differ"]])
+    monkeypatch.setattr(pkg, "update_catalogs", lambda: pd.DataFrame({"status": next(answers)}))
+    at = start()
+    expected = [("success", "Tables updated"), ("warning", "still in use"),
+                ("warning", "newer version")]  # fmt: skip
+    for kind, text in expected:
+        at.button(key="reference_update").click().run()
+        assert not at.exception, at.exception
+        assert any(text in m.value for m in getattr(at.sidebar, kind))
+
+
+def test_openalex_down_leaves_the_studio_working(monkeypatch) -> None:
+    import metascience as ms
+
+    def down(*args, **kwargs):
+        raise RuntimeError("503")
+
+    monkeypatch.setattr(ms, "enrich", down)
+    at = start()
+    at.button[0].click().run()  # load the example
+    at.radio[0].set_value("List of DOIs").run()
+    at.text_area[0].set_value("10.1000/x").run()
+    next(b for b in at.main.button if b.label == "Look up").click().run()
+    assert not at.exception, at.exception
+    assert "503" in at.error[0].value and any("still here" in i.value for i in at.info)
+    assert "500" in at.sidebar.success[0].value

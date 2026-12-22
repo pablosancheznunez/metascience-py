@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.0 (2026-12-22)
+
+- **Reference data** in the studio's sidebar: update the reference tables with a
+  button, without installing anything, and go back to the originals. The
+  methods text names the updated tables, with their date and checksum.
+- `update_catalogs()` and `reset_catalogs()` take effect at once, without
+  restarting Python.
+- A source that does not answer no longer stops the studio: it says so and
+  keeps your data. If OpenAlex is down, your export files are loaded
+  without completing them.
+- The installers use the versions of the dependencies that were tested
+  (`install/constraints.txt`), and the latest ones if those do not suit.
+- The weekly check of the sources asks twice and opens an issue only when one
+  fails two weeks in a row.
+
 ## 0.8.0 (2026-12-21)
 
 - The studio is for writing papers:

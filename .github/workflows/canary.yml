@@ -1,8 +1,8 @@
 name: api-canary
 
 # Every Monday, run the live tests against the real OpenAlex and Crossref
-# APIs. If an API changed in a way that breaks the
-# package, open (or update) a GitHub issue so nobody has to watch by hand.
+# APIs. If a test fails two weeks in a row (each
+# failure is tried again after five minutes), open (or update) a GitHub issue so nobody has to watch by hand.
 
 on:
   schedule:
@@ -12,6 +12,7 @@ on:
 permissions:
   contents: read
   issues: write
+  actions: read
 
 jobs:
   live:
@@ -25,12 +26,41 @@ jobs:
       - id: tests
         # bash with pipefail, so a failing pytest fails the step despite tee
         shell: bash
-        run: pytest -m live -v 2>&1 | tee live.log
+        run: |
+          pytest -m live -v 2>&1 | tee live.log && exit 0
+          sleep 300
+          pytest -m live -v --last-failed 2>&1 | tee live.log
         continue-on-error: true
         env:
           OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
+      - name: Compare with the last run
+        id: compare
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.tests.outcome }}
+        run: |
+          last=$(gh run list --workflow canary.yml --status completed --limit 1 --json databaseId --jq '.[0].databaseId')
+          if [ -n "$last" ]; then gh run download "$last" --name live-state || true; fi
+          if [ "$OUTCOME" = failure ] && [ "$(cat live-state.txt 2>/dev/null)" = failure ]; then
+            echo "lasting=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "$OUTCOME" > live-state.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: live-state
+          path: live-state.txt
+          retention-days: 30
+      - name: Close the issue once the APIs answer again
+        if: steps.tests.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          number=$(gh issue list --state open --search "Live API tests failing in:title" --json number --jq '.[0].number')
+          if [ -n "$number" ]; then gh issue close "$number" --comment "The live tests pass again."; fi
       - name: Open an issue if the APIs changed
-        if: steps.tests.outcome == 'failure'
+        if: steps.compare.outputs.lasting == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

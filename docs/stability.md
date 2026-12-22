@@ -44,11 +44,29 @@ ms.catalog_info()        # which copy of each table is in use, with its date and
 ms.reset_catalogs()      # go back to the tables shipped with the package
 ```
 
+The new tables are in use at once. In the studio, **Reference data** in the
+sidebar does the same with a button, says from which day the tables are, and
+goes back to the originals; the methods text names the updated tables, with
+their date and checksum.
+
 A downloaded table is kept only if it has exactly the columns (or fields) of
 the shipped one, so an update can never break the code that reads it.
 `update_catalogs(ref="v1.0.0")` takes the tables of a given release, for an
 exact replication. Report `catalog_info()` in your methods or data package.
 The tables are kept in your data folder (`METASCIENCE_DATA` sets another one).
+
+## Dependencies: installed in the versions that were tested
+
+The double-click installers use the versions of pandas, Streamlit and the rest
+listed in
+[`install/constraints.txt`](https://github.com/pablosancheznunez/metascience-py/blob/main/install/constraints.txt),
+which the tests run against, so a new release of one of them cannot break a new
+installation. If they do not suit the Python on the computer, the latest ones
+are installed. With `pip` you can use the same list:
+
+```
+pip install -c https://raw.githubusercontent.com/pablosancheznunez/metascience-py/main/install/constraints.txt "metascience[app]"
+```
 
 ## Sources that change
 
@@ -56,3 +74,6 @@ OpenAlex, Crossref and Unpaywall change their interfaces from time to time. Live
 tests run against them every week on GitHub Actions and open an issue when
 one breaks, so fixes come before most users notice.
 
+A source is asked twice, and the issue is opened only when it fails two weeks in a
+row and closed when it recovers. In the studio, a source that does not answer
+leaves your data as they were, and the other sources and steps still work.

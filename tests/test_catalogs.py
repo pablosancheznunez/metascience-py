@@ -17,7 +17,8 @@ class _Fake:
 @pytest.fixture(autouse=True)
 def _data_dir(tmp_path, monkeypatch):
     monkeypatch.setenv("METASCIENCE_DATA", str(tmp_path))
-    return tmp_path
+    yield tmp_path
+    ms.reset_catalogs()  # the table in memory goes back to the shipped one
 
 
 def test_tortured_phrases_come_from_the_shipped_catalog():
@@ -35,7 +36,10 @@ def test_update_and_reset(monkeypatch):
     assert out.loc[0, "status"] == "updated"
     assert len(ms.read_catalog("tortured_phrases.csv")) == 2
     assert ms.catalog_info().loc[0, "source"] == "updated"
+    assert "haphazard woodland" in fx.TORTURED_PHRASES  # in use at once
+    assert len(fx.TORTURED_PHRASES) == 2
     ms.reset_catalogs()
+    assert len(fx.TORTURED_PHRASES) > 2
     assert ms.catalog_info().loc[0, "source"] == "shipped"
 
 

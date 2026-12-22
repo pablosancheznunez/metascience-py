@@ -59,6 +59,7 @@ def record(line: str) -> None:
 def load(works: pd.DataFrame, label: str, code: list[str]) -> None:
     """Make ``works`` the data of the session, replacing any earlier one."""
     S.works, S.label, S.results, S.cache = works, label, {}, {}
+    S.notice = S.pop("failed", None)  # why these data could not be completed, if so
     S.code = list(code)
 
 
@@ -148,8 +149,7 @@ def pick_entities(kind: str, label: str) -> dict[str, str]:
                 S.cache[key] = ms.suggest(kind, text)
             except Exception as e:  # noqa: BLE001
                 st.caption(f"OpenAlex: {e}")
-                S.cache[key] = ms.suggest(kind, "")
-        for row in S.cache[key].itertuples():
+        for row in S.cache.get(key, pd.DataFrame()).itertuples():
             hint = str(row.hint or "")
             hint = hint if len(hint) <= 50 else hint[:49] + "…"
             found[row.id] = f"{row.name} ({hint}, {row.works:,} {T('obras', 'works')})" if hint else str(row.name)
@@ -178,6 +178,66 @@ def has(*columns: str) -> bool:
     return works is not None and all(c in works.columns for c in columns)
 
 
+def reference_section() -> None:
+    """Show which reference tables are in use and let the person update them, without a new release."""
+    with st.expander(T("Datos de referencia", "Reference data"), icon=":material/update:"):
+        info = ms.catalog_info()
+        dates = info.loc[info["source"] == "updated", "retrieved"].dropna()
+        st.caption(
+            T("Las tablas que usa metascience: las frases torturadas que delatan textos fabricados.", "The tables metascience uses: tortured phrases that give away fabricated texts.")
+            + " "
+            + (
+                T(f"Actualizadas el {dates.max()[:10]}.", f"Updated on {dates.max()[:10]}.")
+                if len(dates)
+                else T("Son las que vinieron con el programa.", "They are the ones that came with the program.")
+            )
+        )
+        if st.button(T("Actualizar", "Update"), key="reference_update"):
+            with st.spinner(T("Descargando las tablas…", "Downloading the tables…")):
+                S.reference = ms.update_catalogs()["status"].tolist()
+            if "updated" in S.reference:
+                S.cache = {}
+            st.rerun()
+        if len(dates) and st.button(T("Volver a las originales", "Go back to the originals"), key="reference_reset"):
+            ms.reset_catalogs()
+            S.cache, S.reference = {}, None
+            st.rerun()
+        status = S.get("reference")
+        if not status:
+            return
+        if any("differ" in s for s in status):
+            st.warning(T("Las tablas nuevas necesitan una versión más reciente de metascience: abre otra vez el instalador.",
+                         "The new tables need a newer version of metascience: run the installer again."))
+        elif any(s.startswith("not updated") for s in status):
+            st.warning(T("No se han podido descargar todas las tablas. Las que tenías siguen en uso; prueba más tarde.",
+                         "Not every table could be downloaded. The ones you had are still in use; try again later."))
+        elif "updated" in status:
+            st.success(T("Tablas actualizadas.", "Tables updated."))
+        else:
+            st.success(T("Ya tenías las últimas.", "You already had the latest."))
+
+
+def reference_note() -> str:
+    """Return the paragraph of the methods that says which updated tables were used (empty if none)."""
+    info = ms.catalog_info()
+    info = info[info["source"] == "updated"]
+    if info.empty:
+        return ""
+    names = "; ".join(f"{r.catalog} ({r.retrieved[:10]}, SHA-256 {r.sha256[:12]})" for r in info.itertuples())
+    title = T("Datos de referencia", "Reference data")
+    text = T("Tablas de referencia de metascience actualizadas: ", "Updated reference tables of metascience: ")
+    return f"\n\n## {title}\n\n{text}{names}.\n"
+
+
+def source_failed(where: str, error: Exception) -> None:
+    """Say that a source did not answer and that the rest still works."""
+    st.error(f"{where}: {error}")
+    st.info(T(
+        "Lo que ya tenías sigue aquí. Puede ser un fallo pasajero de esta fuente: prueba dentro de un rato o usa otra.",
+        "What you already had is still here. This source may be down for a while: try again later or use another one.",
+    ))  # fmt: skip
+
+
 # -- sidebar ---------------------------------------------------------------------------------------
 
 with st.sidebar:
@@ -191,9 +251,16 @@ with st.sidebar:
     if S.works is not None:
         st.success(T(f"{len(S.works):,} obras cargadas", f"{len(S.works):,} works loaded"))
         st.caption(S.label)
+        if S.get("notice"):
+            st.warning(T("OpenAlex no respondía y los datos se han cargado sin completar. Lee el archivo más tarde para "
+                         "añadir acceso abierto, impacto y autores.",
+                         "OpenAlex did not answer, so the data were loaded without completing them. Read the file again "
+                         "later to add open access, impact and authors."))  # fmt: skip
+            st.caption(S.notice)
     else:
         st.info(T("Empieza importando datos.", "Start by importing data."))
     st.divider()
+    reference_section()
     st.caption(T("Cita: ", "Cite: ") + ms.cite())
 
 
@@ -210,6 +277,16 @@ def dois_in(text: str) -> list[str]:
         column = next(c for c in table.columns if c.strip().lower() == "doi")
         return table[column].dropna().str.strip().tolist()
     return [x for x in lines if "10." in x]
+
+
+def complete(exported: pd.DataFrame) -> pd.DataFrame | None:
+    """Complete records with OpenAlex; if it does not answer, say so and return None, to go on with the export."""
+    try:
+        with st.spinner(T("Buscando en OpenAlex…", "Looking up OpenAlex…")):
+            return ms.enrich(exported, include_references=True)
+    except Exception as e:  # noqa: BLE001
+        S.failed = str(e)
+        return None
 
 
 def own_spreadsheet() -> None:
@@ -247,12 +324,14 @@ def own_spreadsheet() -> None:
     code = [f"exported = ms.read_spreadsheet({upload.name!r}, columns={columns!r})"]
     works = exported
     if enrich:
-        with st.spinner(T("Buscando en OpenAlex…", "Looking up OpenAlex…")):
-            works = ms.enrich(exported, include_references=True)
+        works = complete(exported)
+        enrich = works is not None
+    if enrich:
         code.append("works = ms.enrich(exported, include_references=True)")
         works = works[works["matched"]].reset_index(drop=True)
         code.append('works = works[works["matched"]].reset_index(drop=True)')
     else:
+        works = exported
         code.append("works = exported")
     load(works, upload.name, code)
     st.rerun()
@@ -350,7 +429,7 @@ def page_import() -> None:
                 try:
                     works = ms.fetch_works(**args)
                 except Exception as e:  # noqa: BLE001
-                    st.error(f"OpenAlex: {e}")
+                    source_failed("OpenAlex", e)
                     return
             call = ", ".join(f"{k}={v!r}" for k, v in args.items())
             named = [n for k in kinds for n in S.cache.get(f"chosen:{k}", {}).values()]
@@ -389,8 +468,9 @@ def page_import() -> None:
                 code = [f"exported = ms.read_exports({names!r})"]
                 works = exported
                 if enrich:
-                    with st.spinner(T("Buscando en OpenAlex…", "Looking up OpenAlex…")):
-                        works = ms.enrich(exported, include_references=True)
+                    works = complete(exported)
+                    enrich = works is not None
+                if enrich:
                     code.append("works = ms.enrich(exported, include_references=True)")
                 report = ms.import_report(paths)
                 flow = ms.import_flow(paths, works if enrich else None)
@@ -400,6 +480,7 @@ def page_import() -> None:
                 works = works[works["matched"]].reset_index(drop=True)
                 code.append('works = works[works["matched"]].reset_index(drop=True)')
             else:
+                works = exported
                 code.append("works = exported")
             load(works, ", ".join(names), code)
             S.results.update({"import_report": report, "import_flow": flow})
@@ -418,7 +499,11 @@ def page_import() -> None:
         dois = list(dict.fromkeys(dois))
         if dois and st.button(T("Buscar", "Look up"), type="primary"):
             with st.spinner(T("Buscando en OpenAlex…", "Looking up OpenAlex…")):
-                works = ms.enrich(pd.DataFrame({"doi": dois}), include_references=True)
+                try:
+                    works = ms.enrich(pd.DataFrame({"doi": dois}), include_references=True)
+                except Exception as e:  # noqa: BLE001
+                    source_failed("OpenAlex", e)
+                    return
             found = works[works["matched"]].reset_index(drop=True)
             if len(found) < len(works):
                 st.warning(T(f"{len(works) - len(found)} DOI no encontrados.", f"{len(works) - len(found)} DOIs not found."))  # noqa: E501
@@ -913,7 +998,7 @@ def page_export() -> None:
         "A draft of your paper's methods section, written from what you did, with its references. "
         "Check it and add what only you know.",
     ))  # fmt: skip
-    methods = methods_text(S.code, n=len(works), lang=S.lang)
+    methods = methods_text(S.code, n=len(works), lang=S.lang) + reference_note()
     with st.container(border=True, height=420):
         st.markdown(methods.replace("## ", "##### "))
     st.download_button(T("Métodos (Markdown)", "Methods (Markdown)"), methods.encode("utf-8"), f"{name}_methods.md")
