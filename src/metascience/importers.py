@@ -247,17 +247,22 @@ def read_exports(paths: list[str | Path], database: str | None = None) -> pd.Dat
     out = pd.concat(frames, ignore_index=True)
     with_doi = out[out["doi"].notna()].drop_duplicates("doi")
     without = out[out["doi"].isna()]
-    without = without.assign(_t=without["title"].str.lower().str.strip()).drop_duplicates(
-        "_t").drop(columns="_t")
+    title = without["title"].fillna("").astype(str).str.lower().str.strip()
+    # Records with neither DOI nor title cannot be compared: all are kept.
+    without = without[title.eq("") | ~title.duplicated()]
     out = pd.concat([with_doi, without], ignore_index=True)
     return stamp(out, source="exports", query={"files": [Path(p).name for p in paths]},
                  n_records=len(out))
 
 
-def _key(frame: pd.DataFrame) -> pd.Series:
-    """The DOI of each record or, lacking it, its title in lower case (as read_exports dedupes)."""
-    title = "t:" + frame["title"].fillna("").astype(str).str.lower().str.strip()
-    return frame["doi"].where(frame["doi"].notna(), title)
+def _key(frame: pd.DataFrame, number: int) -> pd.Series:
+    """The DOI of each record or, lacking it, its title in lower case (as read_exports dedupes).
+
+    Records of file ``number`` with neither get a key of their own.
+    """
+    title = frame["title"].fillna("").astype(str).str.lower().str.strip()
+    own = pd.Series([f"n:{number}:{i}" for i in range(len(frame))], index=frame.index)
+    return frame["doi"].where(frame["doi"].notna(), ("t:" + title).where(title.ne(""), own))
 
 
 def import_report(paths: list[str | Path], database: str | None = None) -> pd.DataFrame:
@@ -269,7 +274,7 @@ def import_report(paths: list[str | Path], database: str | None = None) -> pd.Da
     paper reports when it merges Web of Science and Scopus.
     """
     frames = [read_export(p, database) for p in paths]
-    keys = [set(_key(f)) for f in frames]
+    keys = [set(_key(f, i)) for i, f in enumerate(frames)]
     rows = []
     for path, frame, mine in zip(paths, frames, keys, strict=True):
         others = set().union(*(k for k in keys if k is not mine))
@@ -361,6 +366,7 @@ def enrich(
     for batch in batched(dois, batch_size):
         raw.extend(client.iter_works({"doi": batch}, per_page=batch_size, select=select))
     found = works_to_frame(raw, include_references, include_abstracts)
+    found = found.drop_duplicates("doi")  # OpenAlex may hold two works with one DOI
     left = exported.add_prefix("export_").rename(columns={"export_doi": "doi"})
     merged = left.merge(found, on="doi", how="left")
     merged["matched"] = merged["openalex_id"].notna()

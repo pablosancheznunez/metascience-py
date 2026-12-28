@@ -129,7 +129,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("import", help="read WoS/Scopus/Dimensions/Lens exports + OpenAlex")
     p.add_argument("files", nargs="+", help="exported files")
-    p.add_argument("--database", choices=["wos", "scopus", "dimensions", "lens"])
+    p.add_argument("--database", choices=[
+                   "wos", "scopus", "dimensions", "lens", "pubmed", "bibliometrix"])
     p.add_argument("--report", help="also write an HTML report to this file")
     p.add_argument("-o", "--output", help="save the enriched table as CSV")
 
@@ -158,7 +159,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         works = enrich(read_exports(args.files, args.database), client=client)
         print(f"{int(works['matched'].sum())} of {len(works)} records found in OpenAlex")
         if args.report:
-            print(f"Report: {report(works, args.report)}")
+            print(f"Report: {report(works[works['matched']], args.report)}")
         if args.output:
             print(f"Saved {args.output} and {save(works, args.output, index=False)}")
         return 0

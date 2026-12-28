@@ -58,22 +58,24 @@ def oa_rate(
     ci: bool = False,
     level: float = 0.95,
 ) -> pd.Series | pd.DataFrame | float:
-    """Share of works that are open access in any form.
+    """Share of works that are open access in any form, among those with a known status.
 
     With ``ci=True`` returns a table with ``k`` (open works), ``n``,
     ``oa_rate`` and the Wilson confidence interval ``ci_low``/``ci_high``.
     Without it, a number (no ``by``) or a Series (with ``by``).
     """
     _require(works, ["oa_status"] + _as_list(by))
-    is_open = ~works["oa_status"].isin(NOT_OPEN)
+    # Records not found in OpenAlex have no status: they are left out, as in oa_breakdown().
+    known = works[works["oa_status"].notna()]
+    is_open = ~known["oa_status"].isin(NOT_OPEN)
     if by is None:
-        k, n = int(is_open.sum()), len(works)
+        k, n = int(is_open.sum()), len(known)
         if not ci:
             return k / n if n else float("nan")
         out = proportion_table(pd.Series([k], index=["all"]), pd.Series([n], index=["all"]),
                                level, name="oa_rate")
     else:
-        grouped = is_open.groupby([works[c] for c in _as_list(by)])
+        grouped = is_open.groupby([known[c] for c in _as_list(by)])
         if not ci:
             return grouped.mean().rename("oa_rate")
         out = proportion_table(grouped.sum(), grouped.size(), level, name="oa_rate")

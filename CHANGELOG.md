@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.1 (2026-12-28)
+
+- `oa_rate()` leaves out the works without open access status; they were counted as open.
+- Imported records with neither DOI nor title are all kept; they were merged into one.
+- `match_retractions()` gives the date of the retraction, not of an earlier correction.
+- `availability()` looks for whole names of repositories: "negative" is no longer read as
+  EGA, nor "Israel" as SRA.
+- `enrich()` gives one row per record when OpenAlex has the DOI twice.
+- The funders of a work are asked for with the field that OpenAlex uses now, and DOIs with a
+  comma no longer break the request.
+- A cached answer cut short, or an answer that is not JSON, no longer stops the analysis.
+- Error messages no longer show API keys.
+- The live and dependency checks on GitHub Actions run on request, not every week.
+
 ## 0.9.0 (2026-12-22)
 
 - **Reference data** in the studio's sidebar: update the reference tables with a

@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import re
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -69,7 +72,10 @@ class JSONClient:
             return None
         if self.max_age is not None and time.time() - path.stat().st_mtime > self.max_age:
             return None
-        stored = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            stored = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:  # half written by an interrupted run: ask again
+            return None
         if isinstance(stored, dict) and "_retrieved" in stored and "data" in stored:
             self.last_retrieved = stored["_retrieved"]
             return stored["data"]
@@ -105,29 +111,52 @@ class JSONClient:
             try:
                 response = self.session.get(url, params=query, timeout=self.timeout)
             except requests.RequestException as exc:
-                last_error = str(exc)
+                last_error = _hide(str(exc), private_params)
             else:
+                data = None
                 if response.status_code == 200:
-                    data = response.json()
+                    try:
+                        data = response.json()
+                    except ValueError:  # a proxy or maintenance page instead of the answer
+                        last_error = "the answer is not JSON"
+                if data is not None:
                     self.last_retrieved = datetime.now(timezone.utc).isoformat()
                     if cache_path is not None:
                         cache_path.parent.mkdir(parents=True, exist_ok=True)
-                        cache_path.write_text(
+                        _write_whole(
+                            cache_path,
                             json.dumps({"_retrieved": self.last_retrieved, "data": data}),
-                            encoding="utf-8",
                         )
                     return data
                 if response.status_code == 404 and missing_ok:
                     return None
-                last_error = f"HTTP {response.status_code}: {response.text[:300]}"
-                if response.status_code not in RETRY_STATUS:
-                    break
+                if response.status_code != 200:
+                    last_error = f"HTTP {response.status_code}: {response.text[:300]}"
+                    if response.status_code not in RETRY_STATUS:
+                        break
                 retry_after = (getattr(response, "headers", None) or {}).get("Retry-After")
                 if retry_after and str(retry_after).isdigit():
                     wait = min(int(retry_after), 60)
             if attempt < self.max_retries - 1:
                 time.sleep(wait)
         raise self.error_class(f"Request failed ({url}): {last_error}")
+
+
+def _hide(message: str, private_params: dict[str, Any] | None) -> str:
+    """Remove API keys and e-mail addresses from an error message that quotes the URL."""
+    for name in private_params or {}:
+        message = re.sub(rf"({re.escape(name)}=)[^&\s]+", r"\1***", message)
+    return message
+
+
+def _write_whole(path: Path, text: str) -> None:
+    """Write a cached answer in one step, so that an interrupted run never leaves half of it."""
+    part = path.with_name(f"{path.name}.{os.getpid()}-{threading.get_ident()}.part")
+    part.write_text(text, encoding="utf-8")
+    try:
+        part.replace(path)
+    except OSError:  # Windows: another thread is reading the same answer, already stored
+        part.unlink(missing_ok=True)
 
 
 def batched(items: list[Any], size: int) -> list[list[Any]]:

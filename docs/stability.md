@@ -71,9 +71,9 @@ pip install -c https://raw.githubusercontent.com/pablosancheznunez/metascience-p
 ## Sources that change
 
 OpenAlex, Crossref and Unpaywall change their interfaces from time to time. Live
-tests run against them every week on GitHub Actions and open an issue when
-one breaks, so fixes come before most users notice.
+tests against them can be run on request on GitHub Actions, and open an issue
+when one breaks.
 
-A source is asked twice, and the issue is opened only when it fails two weeks in a
+A source is asked twice, and the issue is opened only when it fails in two runs in a
 row and closed when it recovers. In the studio, a source that does not answer
 leaves your data as they were, and the other sources and steps still work.

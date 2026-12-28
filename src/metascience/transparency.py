@@ -36,12 +36,14 @@ DATA_REPOSITORIES = [
     "sra",
     "sequence read archive",
     "arrayexpress",
-    "pride",
+    "pride archive",
+    "pride database",
+    "pride partner",
     "proteomexchange",
     "dbgap",
     "ega",
     "genbank",
-    "ena ",
+    "ena",
     "european nucleotide archive",
     "protein data bank",
     "pdb",
@@ -57,7 +59,7 @@ DATA_REPOSITORIES = [
     "repositorio",
     "consorcio madroño",
     "openicpsr",
-    "synapse",
+    "synapse.org",
     "flowrepository",
     "metabolights",
 ]
@@ -114,9 +116,9 @@ _REGISTRY = {
 }
 
 
-def _has(text: str, items: Sequence[str]) -> bool:
-    low = text.lower()
-    return any(i in low for i in items)
+def _find(low: str, items: Sequence[str]) -> str | None:
+    """Return the first name that is in a text as a whole word ("ega" is not in "negative")."""
+    return next((i for i in items if re.search(rf"(?<!\w){re.escape(i)}(?!\w)", low)), None)
 
 
 def availability(x: pd.DataFrame | Sequence[str], *, text: str = "text") -> pd.DataFrame:
@@ -149,7 +151,7 @@ def availability(x: pd.DataFrame | Sequence[str], *, text: str = "text") -> pd.D
     rows = []
     for uid, t in items:
         low = t.lower()
-        repo = next((r.strip() for r in DATA_REPOSITORIES if r in low), None)
+        repo = _find(low, DATA_REPOSITORIES)
         acc = _ACCESSION.search(t)
         ddoi = _DATA_DOI.search(t)
         evidence = repo or (acc.group(0) if acc else None) or (ddoi.group(0) if ddoi else None)
@@ -175,7 +177,7 @@ def availability(x: pd.DataFrame | Sequence[str], *, text: str = "text") -> pd.D
         else:
             data = "none"
         code_stmt = bool(_CODE_CUE.search(t))
-        code_repo = next((r for r in CODE_REPOSITORIES if r in low), None)
+        code_repo = _find(low, CODE_REPOSITORIES)
         if code_repo and (code_stmt or "github.com" in low or "gitlab" in low):
             code = "open"
         elif code_stmt and _REQUEST.search(t):

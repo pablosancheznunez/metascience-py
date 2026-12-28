@@ -185,7 +185,8 @@ def match_retractions(works: pd.DataFrame, rw: pd.DataFrame | None = None) -> pd
     pandas.DataFrame
         ``openalex_id``, ``doi``, ``openalex_retracted``, ``retracted`` (by
         either source), ``rw_nature`` (all notices, separated by ``;``),
-        ``rw_reasons`` and ``retraction_date``.
+        ``rw_reasons`` and ``retraction_date`` (of the retraction itself, not of
+        an earlier correction or expression of concern).
     """
     _require(works, ["openalex_id", "doi"])
     out = works[["openalex_id", "doi"]].copy()
@@ -194,12 +195,13 @@ def match_retractions(works: pd.DataFrame, rw: pd.DataFrame | None = None) -> pd
     if rw is not None and len(rw):
         r = rw.dropna(subset=["doi"])
         g = r.groupby("doi")
+        is_retraction = r["nature"].fillna("").str.strip().str.lower().eq("retraction")
         info = pd.DataFrame({
             "rw_nature": g["nature"].agg(lambda s: "; ".join(sorted(set(s.dropna())))),
             "rw_reasons": g["reasons"].agg(lambda s: " ".join(sorted(set(s.dropna())))),
-            "retraction_date": g["retraction_date"].min(),
-            "_rw": g["nature"].agg(lambda s: s.fillna("").str.lower().eq("retraction").any()),
-        }).reset_index()
+            "retraction_date": r[is_retraction].groupby("doi")["retraction_date"].min(),
+            "_rw": is_retraction.groupby(r["doi"]).any(),
+        }).rename_axis("doi").reset_index()
         out = out.merge(info, on="doi", how="left")
     else:
         out = out.assign(rw_nature=None, rw_reasons=None, retraction_date=None, _rw=False)

@@ -250,11 +250,16 @@ def build_filter(filters: dict[str, Any]) -> str:
         if isinstance(value, tuple) and len(value) == 2:
             value = f"{value[0]}-{value[1]}"
         elif isinstance(value, (list, set)):
-            value = "|".join(str(v) for v in value)
+            value = "|".join(_quoted(str(v)) for v in value)
         elif isinstance(value, bool):
             value = str(value).lower()
         parts.append(f"{key}:{value}")
     return ",".join(parts)
+
+
+def _quoted(value: str) -> str:
+    """Quote a value with a comma (some DOIs have one), as commas separate filters."""
+    return f'"{value}"' if "," in value and not value.startswith('"') else value
 
 
 def normalize_ror(ror: str) -> str:
@@ -565,7 +570,7 @@ SUGGEST_KINDS: dict[str, str] = {
     "institutions": "authorships.institutions.lineage",
     "topics": "primary_topic.id",
     "authors": "authorships.author.id",
-    "funders": "grants.funder",
+    "funders": "funders.id",
 }
 
 

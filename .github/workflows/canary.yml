@@ -1,12 +1,10 @@
 name: api-canary
 
-# Every Monday, run the live tests against the real OpenAlex and Crossref
-# APIs. If a test fails two weeks in a row (each
+# Run by hand from the Actions tab (it is not scheduled): run the live tests against the real OpenAlex and Crossref
+# APIs. If a test fails in two runs in a row (each
 # failure is tried again after five minutes), open (or update) a GitHub issue so nobody has to watch by hand.
 
 on:
-  schedule:
-    - cron: "17 6 * * 1"
   workflow_dispatch:
 
 permissions:
