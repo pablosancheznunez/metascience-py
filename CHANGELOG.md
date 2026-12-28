@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Retracted works are back in downloads, samples and counts. OpenAlex now leaves them out
+  unless asked (`include_pulled=true`), so retraction rates were 0 and the counts too low.
+  Answers in the cache without them are not used again.
+
 ## 0.9.1 (2026-12-28)
 
 - `oa_rate()` leaves out the works without open access status; they were counted as open.

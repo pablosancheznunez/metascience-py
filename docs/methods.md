@@ -28,7 +28,8 @@ how much the rate would vary for a group of that size.
 ## Retractions
 
 - `is_retracted` comes from OpenAlex, which takes it mainly from Crossref and
-  the Retraction Watch database.
+  the Retraction Watch database. OpenAlex leaves retracted works out of its
+  lists and counts by default; metascience asks for them (`include_pulled=true`).
 - `update_notices` asks Crossref directly. It returns every retraction,
   correction, expression of concern or withdrawal notice for a DOI, with its
   date and source.

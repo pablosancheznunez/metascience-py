@@ -25,6 +25,9 @@ API_URL = "https://api.openalex.org"
 #: Most results OpenAlex returns with basic (page-number) paging, used without a key.
 MAX_BASIC_PAGING = 10_000
 
+#: OpenAlex leaves retracted ("pulled") works out of lists and counts unless asked for them.
+WITH_RETRACTED = {"include_pulled": "true"}
+
 #: Fields requested from OpenAlex. Keeping the list short makes pages smaller.
 SELECT_FIELDS = (
     "id",
@@ -172,6 +175,7 @@ class OpenAlexClient(JSONClient):
             "filter": build_filter(filters),
             "select": ",".join(select),
             "per-page": per_page,
+            **WITH_RETRACTED,
         }
         if sample is not None:
             if not 1 <= sample <= MAX_BASIC_PAGING:
@@ -221,7 +225,8 @@ class OpenAlexClient(JSONClient):
         The index holds display names, or OpenAlex keys (ids) with ``by_key=True``;
         ``attrs["names"]`` maps keys to names and ``attrs["total"]`` is the total.
         """
-        page = self.get("works", {"filter": build_filter(filters), "group_by": group_by})
+        page = self.get("works", {"filter": build_filter(filters), "group_by": group_by,
+                                  **WITH_RETRACTED})
         groups = page.get("group_by", []) or []
         label = "key" if by_key else "key_display_name"
         counts = pd.Series(

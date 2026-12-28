@@ -4,7 +4,15 @@ import pandas as pd
 import pytest
 from conftest import FakeResponse, FakeSession, works_handler
 
-from metascience import OpenAlexClient, OpenAlexError, count_works, fetch_works, provenance
+from metascience import (
+    OpenAlexClient,
+    OpenAlexError,
+    count_works,
+    fetch_works,
+    integrity_summary,
+    provenance,
+)
+from metascience.forensics import source_growth
 from metascience.openalex import COLUMNS, build_filter, make_filters, normalize_ror
 
 ROR = "https://ror.org/012345678"
@@ -219,3 +227,31 @@ def test_fetch_works_search_filter(client):
     df = fetch_works(years=2023, search='"paper mill"', client=client)
     assert "title_and_abstract.search:\"paper mill\"" in client.session.calls[0]["params"]["filter"]
     assert {"author_names", "keywords"} <= set(df.columns)
+
+
+def _openalex_with_a_retracted_work(url, params):
+    """Like OpenAlex: the retracted work is left out unless ``include_pulled=true``."""
+    works = [{"id": "https://openalex.org/W1", "is_retracted": False}]
+    if params.get("include_pulled") == "true":
+        works.append({"id": "https://openalex.org/W2", "is_retracted": True})
+    if "group_by" in params:
+        return {"meta": {"count": len(works)}, "group_by": [
+            {"key": "2022", "key_display_name": "2022", "count": len(works)}]}
+    return {"meta": {"count": len(works)}, "results": works}
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"sample": 2}])
+@pytest.mark.parametrize("api_key", ["", "k"])
+def test_retracted_works_are_downloaded(kwargs, api_key):
+    session = FakeSession(_openalex_with_a_retracted_work)
+    c = OpenAlexClient(cache_dir=None, session=session, api_key=api_key)
+    df = fetch_works(years=2022, client=c, **kwargs)
+    assert integrity_summary(df).loc["all", "retracted"] == 1
+
+
+def test_retracted_works_are_counted():
+    c = OpenAlexClient(cache_dir=None, api_key="",
+                       session=FakeSession(_openalex_with_a_retracted_work))
+    counts = count_works("publication_year", years=2022, client=c)
+    assert counts.to_dict() == {"2022": 2} and counts.attrs["total"] == 2
+    assert source_growth(["S1"], (2022, 2022), client=c)["works"].tolist() == [2]
