@@ -117,7 +117,7 @@ LLM_MARKERS: list[str] = [
 
 
 def _text(works: pd.DataFrame, columns: Sequence[str]) -> pd.Series:
-    parts = [works[c].fillna("").astype(str) for c in columns if c in works]
+    parts = [works[c].astype(object).fillna("").astype(str) for c in columns if c in works]
     if not parts:
         raise KeyError(f"No text column among {list(columns)}.")
     out = parts[0]
@@ -194,7 +194,8 @@ def llm_vocabulary(
         rows with ``word`` = ``"(max)"``).
 
     """
-    d = works.dropna(subset=["year"]).copy()
+    # joined tables repeat their row labels, and each label would bring several rows
+    d = works.dropna(subset=["year"]).reset_index(drop=True)
     d["year"] = d["year"].astype(int)
     words_in = _text(d, [column]).str.findall(r"[a-z]+").map(set)
     groups = [(None, d.index)] if by is None else list(d.groupby(by).groups.items())
@@ -231,6 +232,8 @@ def llm_vocabulary(
                 )
     out = pd.DataFrame(rows)
     if out.empty:
+        cols = ["year", "word", "texts", "observed", "expected", "excess_gap", "excess_ratio"]
+        out = pd.DataFrame(columns=[*([by] if by else []), *cols, "lower_bound"])
         return inherit(out, works, "llm_vocabulary")
     mx = (
         out[out["year"] > baseline[1]]

@@ -47,7 +47,7 @@ def quality_report(
     if "oa_status" in works.columns:
         checks["unknown_oa_status"] = int(works["oa_status"].eq("unknown").sum())
     if "is_paratext" in works.columns:
-        checks["paratext"] = int(works["is_paratext"].fillna(False).astype(bool).sum())
+        checks["paratext"] = int(works["is_paratext"].eq(True).fillna(False).astype(bool).sum())
     if "doi" in works.columns:
         dois = works["doi"].dropna()
         checks["duplicated_doi"] = int(dois.duplicated().sum())

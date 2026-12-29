@@ -83,8 +83,9 @@ def oa_agreement(works: pd.DataFrame, unpaywall: pd.DataFrame) -> tuple[pd.DataF
         A cross-tabulation (OpenAlex status in rows, Unpaywall in columns)
         and the share of DOIs where both sources give the same status.
     """
-    left = works.dropna(subset=["doi"])[["doi", "oa_status"]]
-    right = unpaywall[unpaywall["found"].fillna(False)][["doi", "oa_status"]]
+    left = works.dropna(subset=["doi"])[["doi", "oa_status"]].astype(object)
+    found = unpaywall["found"].eq(True).fillna(False).astype(bool)
+    right = unpaywall[found][["doi", "oa_status"]].astype(object)
     both = left.merge(right, on="doi", suffixes=("_openalex", "_unpaywall"))
     table = pd.crosstab(both["oa_status_openalex"], both["oa_status_unpaywall"])
     agreement = float((both["oa_status_openalex"] == both["oa_status_unpaywall"]).mean()) \

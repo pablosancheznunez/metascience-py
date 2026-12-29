@@ -33,7 +33,7 @@ CITED_COLUMNS = (
 def retracted(works: pd.DataFrame) -> pd.DataFrame:
     """Return only the works flagged as retracted."""
     _require(works, ["is_retracted"])
-    out = works[works["is_retracted"].fillna(False).astype(bool)].reset_index(drop=True)
+    out = works[works["is_retracted"].eq(True).fillna(False).astype(bool)].reset_index(drop=True)
     return inherit(out, works, "retracted()")
 
 
@@ -59,8 +59,8 @@ def integrity_summary(
     _require(works, needed + _as_list(by))
 
     data = works.assign(
-        _retracted=works["is_retracted"].fillna(False).astype(int),
-        _funder=works["has_funder"].fillna(False).astype(int),
+        _retracted=works["is_retracted"].eq(True).fillna(False).astype(int),
+        _funder=works["has_funder"].eq(True).fillna(False).astype(int),
         _authors=works["n_authors"].fillna(0).astype(int),
         _orcid=works["n_authors_orcid"].fillna(0).astype(int),
     )
@@ -117,6 +117,7 @@ def cited_retracted(
         raise ValueError("batch_size must be between 1 and 100 (OpenAlex limit).")
     refs = works[["openalex_id", "doi", "year", "referenced_works"]].explode("referenced_works")
     refs = refs.dropna(subset=["referenced_works"])
+    refs["referenced_works"] = refs["referenced_works"].astype(object)
     unique_refs = sorted(set(refs["referenced_works"]))
 
     client = client or OpenAlexClient()
@@ -165,7 +166,8 @@ def retraction_summary(cited: pd.DataFrame) -> pd.DataFrame:
     """Per citing work: how many retracted references, and how many cited after retraction."""
     agg = {"retracted_references": ("retracted_id", "nunique")}
     if "cited_after_retraction" in cited.columns:
-        cited = cited.assign(_after=cited["cited_after_retraction"].fillna(False).astype(int))
+        after = cited["cited_after_retraction"].eq(True).fillna(False)
+        cited = cited.assign(_after=after.astype(int))
         agg["cited_after_retraction"] = ("_after", "sum")
     out = cited.groupby(["citing_id", "citing_doi", "citing_year"], dropna=False).agg(**agg)
     return inherit(out.reset_index(), cited, "retraction_summary()")
@@ -189,13 +191,14 @@ def match_retractions(works: pd.DataFrame, rw: pd.DataFrame | None = None) -> pd
         an earlier correction or expression of concern).
     """
     _require(works, ["openalex_id", "doi"])
-    out = works[["openalex_id", "doi"]].copy()
+    out = works[["openalex_id", "doi"]].astype({"doi": object})
     flag = works["is_retracted"] if "is_retracted" in works else pd.Series(False, index=works.index)
-    out["openalex_retracted"] = flag.fillna(False).astype(bool).to_numpy()
+    out["openalex_retracted"] = flag.eq(True).fillna(False).astype(bool).to_numpy()
     if rw is not None and len(rw):
         r = rw.dropna(subset=["doi"])
         g = r.groupby("doi")
-        is_retraction = r["nature"].fillna("").str.strip().str.lower().eq("retraction")
+        nature = r["nature"].astype(object).fillna("").astype(str)
+        is_retraction = nature.str.strip().str.lower().eq("retraction")
         info = pd.DataFrame({
             "rw_nature": g["nature"].agg(lambda s: "; ".join(sorted(set(s.dropna())))),
             "rw_reasons": g["reasons"].agg(lambda s: " ".join(sorted(set(s.dropna())))),

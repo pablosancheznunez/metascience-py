@@ -236,15 +236,16 @@ def to_bibliometrix(works: pd.DataFrame) -> pd.DataFrame:
     m = pd.DataFrame(index=works.index)
     m["AU"] = col("author_names").map(short)
     m["AF"] = joined("author_names", upper=True)
-    m["TI"] = col("title").fillna("").astype(str).str.upper()
-    m["SO"] = col("source").fillna("").astype(str).str.upper()
+    m["TI"] = col("title").astype(object).fillna("").astype(str).str.upper()
+    m["SO"] = col("source").astype(object).fillna("").astype(str).str.upper()
     m["PY"] = col("year")
-    m["DI"] = col("doi").fillna("").astype(str).str.replace("https://doi.org/", "", regex=False)
+    doi = col("doi").astype(object).fillna("").astype(str)
+    m["DI"] = doi.str.replace("https://doi.org/", "", regex=False)
     m["TC"] = col("cited_by_count")
     m["DE"] = joined("keywords", upper=True)
     m["ID"] = ""
-    m["DT"] = col("type").fillna("").astype(str).str.upper()
-    m["LA"] = col("language").fillna("").astype(str).str.upper()
+    m["DT"] = col("type").astype(object).fillna("").astype(str).str.upper()
+    m["LA"] = col("language").astype(object).fillna("").astype(str).str.upper()
     m["AU_CO"] = joined("countries")
     m["CR"] = joined("referenced_works")
     m["UT"] = col("openalex_id")
@@ -260,7 +261,7 @@ def read_exports(paths: list[str | Path], database: str | None = None) -> pd.Dat
     out = pd.concat(frames, ignore_index=True)
     with_doi = out[out["doi"].notna()].drop_duplicates("doi")
     without = out[out["doi"].isna()]
-    title = without["title"].fillna("").astype(str).str.lower().str.strip()
+    title = without["title"].astype(object).fillna("").astype(str).str.lower().str.strip()
     # Records with neither DOI nor title cannot be compared: all are kept.
     without = without[title.eq("") | ~title.duplicated()]
     out = pd.concat([with_doi, without], ignore_index=True)
@@ -273,7 +274,7 @@ def _key(frame: pd.DataFrame, number: int) -> pd.Series:
 
     Records of file ``number`` with neither get a key of their own.
     """
-    title = frame["title"].fillna("").astype(str).str.lower().str.strip()
+    title = frame["title"].astype(object).fillna("").astype(str).str.lower().str.strip()
     own = pd.Series([f"n:{number}:{i}" for i in range(len(frame))], index=frame.index)
     return frame["doi"].where(frame["doi"].notna(), ("t:" + title).where(title.ne(""), own))
 
@@ -325,7 +326,7 @@ def import_flow(
         {"step": "unique records", "n": unique},
     ]
     if works is not None and "matched" in works:
-        found = int(works["matched"].fillna(False).astype(bool).sum())
+        found = int(works["matched"].eq(True).fillna(False).astype(bool).sum())
         rows += [
             {"step": "not found in OpenAlex", "n": unique - found},
             {"step": "found in OpenAlex", "n": found},
@@ -468,7 +469,7 @@ def _normalise(raw: pd.DataFrame, database: str) -> pd.DataFrame:
         col = _pick(raw, aliases[field]) if aliases[field] else None
         out[field] = col if col is not None else None
     authors = _pick(raw, aliases["authors"])
-    out["n_authors"] = (authors.fillna("").map(
+    out["n_authors"] = (authors.astype(object).fillna("").map(
         lambda s: len([a for a in str(s).split(";") if a.strip()])) if authors is not None
         else None)
     out["doi"] = out["doi"].map(normalize_doi)

@@ -429,7 +429,7 @@ def to_networkx(edges: pd.DataFrame, *, directed: bool = False) -> Any:
     import networkx as nx
 
     g = nx.DiGraph() if directed else nx.Graph()
-    g.add_weighted_edges_from(edges[EDGE_COLUMNS].itertuples(index=False, name=None))
+    g.add_weighted_edges_from(edges[EDGE_COLUMNS].dropna().itertuples(index=False, name=None))
     return g
 
 
@@ -684,6 +684,7 @@ def export_network(
         The files written.
     """
     base = Path(path)
+    edges = edges.dropna(subset=EDGE_COLUMNS)
     nodes = sorted(set(edges["source"].astype(str)) | set(edges["target"].astype(str)))
     ids = {n: i for i, n in enumerate(nodes, start=1)}
     names = labels or {}

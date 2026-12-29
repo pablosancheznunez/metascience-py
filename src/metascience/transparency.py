@@ -145,7 +145,8 @@ def availability(x: pd.DataFrame | Sequence[str], *, text: str = "text") -> pd.D
     """
     if isinstance(x, pd.DataFrame):
         idcol = "unit_id" if "unit_id" in x else "openalex_id"
-        items = list(zip(x[idcol].astype(str), x[text].fillna("").astype(str), strict=True))
+        texts = x[text].astype(object).fillna("").astype(str)
+        items = list(zip(x[idcol].astype(str), texts, strict=True))
     else:
         items = [(str(i + 1), str(t or "")) for i, t in enumerate(x)]
     rows = []
@@ -197,6 +198,9 @@ def availability(x: pd.DataFrame | Sequence[str], *, text: str = "text") -> pd.D
                 "registered": " ".join(regs) or None,
             }
         )
+    if not rows:
+        cols = ["unit_id", "data", "data_evidence", "code", "code_evidence", "registered"]
+        return pd.DataFrame(columns=cols)
     return pd.DataFrame(rows)
 
 
@@ -209,7 +213,8 @@ def registrations(x: pd.DataFrame | Sequence[str], *, text: str = "text") -> pd.
     """
     if isinstance(x, pd.DataFrame):
         idcol = "unit_id" if "unit_id" in x else "openalex_id"
-        items = list(zip(x[idcol].astype(str), x[text].fillna("").astype(str), strict=True))
+        texts = x[text].astype(object).fillna("").astype(str)
+        items = list(zip(x[idcol].astype(str), texts, strict=True))
     else:
         items = [(str(i + 1), str(t or "")) for i, t in enumerate(x)]
     rows = []

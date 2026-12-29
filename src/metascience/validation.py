@@ -181,7 +181,7 @@ def retraction_benchmark(
     """
     if retracted is None:
         _require(works, ["is_retracted"])
-        is_case = works["is_retracted"].fillna(False).astype(bool)
+        is_case = works["is_retracted"].eq(True).fillna(False).astype(bool)
     else:
         is_case = works[id_column].isin(set(retracted))
     cases, pool = works[is_case], works[~is_case]

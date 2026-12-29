@@ -68,7 +68,7 @@ def load_phrases(path: str | Path, *, sep: str = ",") -> dict[str, str]:
                         dtype=str)
     table = table.dropna(subset=["phrase"])
     return {p.strip().lower(): (e or "").strip() for p, e in zip(table["phrase"],
-                                                                 table["expected"].fillna(""),
+                                                                 table["expected"].astype(object).fillna(""),
                                                                  strict=True)}
 
 
@@ -94,6 +94,7 @@ def tortured_phrases(
     pattern = re.compile(r"\b(" + "|".join(re.escape(p) for p in sorted(phrases, key=len,
                                                                            reverse=True))
                          + r")\b", re.IGNORECASE)
+    works = works.reset_index(drop=True)  # joined tables repeat their row labels
     rows = []
     for col in present:
         for idx, text in works[col].dropna().items():
@@ -109,7 +110,7 @@ def tortured_phrases(
 def hijacked_sources(works: pd.DataFrame) -> pd.DataFrame:
     """Works published in sources that OpenAlex flags as suspected hijacked journals."""
     _require(works, ["source_suspected_hijacked"])
-    out = works[works["source_suspected_hijacked"].astype(float).fillna(0).gt(0)]
+    out = works[works["source_suspected_hijacked"].eq(True).fillna(False).astype(bool)]
     return inherit(out.reset_index(drop=True), works, "hijacked_sources()")
 
 
@@ -143,7 +144,7 @@ def duplicate_titles(works: pd.DataFrame, min_length: int = 30) -> pd.DataFrame:
     ``min_length`` characters are ignored.
     """
     _require(works, ["title", "openalex_id"])
-    norm = (works["title"].fillna("").str.lower()
+    norm = (works["title"].astype(object).fillna("").str.lower()
             .str.replace(r"[^a-z0-9 ]+", " ", regex=True)
             .str.replace(r"\s+", " ", regex=True).str.strip())
     data = works.assign(normalized_title=norm)
@@ -165,10 +166,10 @@ def retraction_hotspots(
     the overall rate. Only groups with at least ``min_n`` works are tested.
     """
     _require(works, ["is_retracted", by])
-    data = works.assign(_r=works["is_retracted"].fillna(False).astype(int))
+    data = works.assign(_r=works["is_retracted"].eq(True).fillna(False).astype(int))
     if data[by].map(lambda v: isinstance(v, list)).any():
         data = data.explode(by)
-    overall = float(works["is_retracted"].fillna(False).astype(int).mean()) if len(works) else 0.0
+    overall = float(data["_r"].mean()) if len(works) else 0.0
     out = data.groupby(by).agg(n=("_r", "size"), retracted=("_r", "sum"))
     out = out[out["n"] >= min_n]
     out["retraction_rate"] = out["retracted"] / out["n"]
@@ -341,10 +342,11 @@ def forensic_screen(
 
     def add(ids: Any, label: str) -> None:
         for i in ids:
-            signals.setdefault(i, []).append(label)
+            if label not in signals.setdefault(i, []):  # a work can come twice
+                signals[i].append(label)
 
     if "is_retracted" in works:
-        add(works.loc[works["is_retracted"].fillna(False).astype(bool), "openalex_id"],
+        add(works.loc[works["is_retracted"].eq(True).fillna(False).astype(bool), "openalex_id"],
             "retracted")
     if "source_suspected_hijacked" in works:
         add(hijacked_sources(works)["openalex_id"], "suspected hijacked journal")
@@ -358,7 +360,7 @@ def forensic_screen(
         for wid, group in found.groupby("openalex_id"):
             add([wid], "tortured phrases: " + ", ".join(sorted(set(group["phrase"]))))
 
-    meta = works.set_index("openalex_id")
+    meta = works.drop_duplicates("openalex_id").set_index("openalex_id")
     rows = [{"openalex_id": wid, "doi": meta.at[wid, "doi"] if "doi" in meta else None,
              "title": meta.at[wid, "title"] if "title" in meta else None,
              "n_signals": len(s), "signals": s} for wid, s in signals.items()]
@@ -655,7 +657,7 @@ def integrity_network(
     """
     flagged = set(screen.loc[screen["n_signals"] >= min_signals, "openalex_id"].astype(str))
     pair_tables = [
-        (t, k)
+        (t.dropna(subset=["work_a", "work_b"]), k)
         for t, k in ((text_pairs, "text_reuse"), (figure_pairs, "figure_reuse"))
         if t is not None
     ]

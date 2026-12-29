@@ -119,6 +119,8 @@ class JSONClient:
                         data = response.json()
                     except ValueError:  # a proxy or maintenance page instead of the answer
                         last_error = "the answer is not JSON"
+                    if data is not None and not isinstance(data, dict):
+                        data, last_error = None, "the answer is not the one expected"
                 if data is not None:
                     self.last_retrieved = datetime.now(timezone.utc).isoformat()
                     if cache_path is not None:

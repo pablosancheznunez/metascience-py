@@ -133,7 +133,7 @@ def ai_disclosure_rate(
     rate is a lower bound.
     """
     _require(works, ["has_ai_disclosure"] + _as_list(by))
-    data = works.assign(_ai=works["has_ai_disclosure"].fillna(False).astype(int))
+    data = works.assign(_ai=works["has_ai_disclosure"].eq(True).fillna(False).astype(int))
     out = _groups(data, by).agg(n=("_ai", "size"), with_ai_disclosure=("_ai", "sum"))
     _rate(out, "with_ai_disclosure", "n", "ai_disclosure_rate", level)
     return _finish(out, works, by, f"ai_disclosure_rate(by={by!r})")
@@ -166,6 +166,6 @@ def topic_breakdown(works: pd.DataFrame, level: str = "field", *,
     if level not in ("domain", "field", "subfield", "topic"):
         raise ValueError("level must be domain, field, subfield or topic")
     _require(works, [level])
-    counts = works[level].fillna("unknown").value_counts(normalize=bool(share))  # type: ignore[call-overload]
+    counts = works[level].astype(object).fillna("unknown").value_counts(normalize=bool(share))  # type: ignore[call-overload]
     return inherit(counts.rename("share" if share else "n"), works,
                    f"topic_breakdown({level!r})")

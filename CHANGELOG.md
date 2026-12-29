@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.3 (2026-12-29)
+
+- `llm_vocabulary()` gave wrong figures when the table came from joining others with
+  `pd.concat()` without `ignore_index=True`. Check earlier results made that way.
+- `forensic_screen()`, `tortured_phrases()` and `report()` work with joined tables and with
+  works that come twice.
+- Networks, `integrity_network()`, `combination_novelty()`, `match_retractions()`,
+  `cited_retracted()` and `oa_agreement()` work when years, DOIs or references are missing.
+- `availability()` and `llm_vocabulary()` keep their columns when there is nothing to show.
+- An answer of a source that is not the one expected is reported as such, not as a Python error.
+
 ## 0.9.2 (2026-12-29)
 
 - Retracted works are back in downloads, samples and counts. OpenAlex now leaves them out

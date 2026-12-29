@@ -164,7 +164,7 @@ def combination_novelty(
     src = {i: str(s) for i, s in zip(ids, works[source], strict=True) if pd.notna(s)}
     when_col = "publication_date" if "publication_date" in works else "year"
     _require(works, [when_col])
-    when = dict(zip(ids, works[when_col].astype(str), strict=True))
+    when = {i: str(v) for i, v in zip(ids, works[when_col], strict=True) if pd.notna(v)}
     lists: dict[str, set[str]] = defaultdict(set)
     for citing, cited in citation_links(works, id_column=id_column).itertuples(
         index=False, name=None
