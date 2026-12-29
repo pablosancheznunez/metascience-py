@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.5 (unreleased)
+## 0.9.5 (2026-12-29)
 
 - When the daily budget of OpenAlex is spent, the error comes at once and says what to do. It
   used to wait up to four minutes and show the raw answer of the service.

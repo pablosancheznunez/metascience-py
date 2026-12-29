@@ -147,7 +147,7 @@ class OpenAlexClient(JSONClient):
                     "is not valid). Get a free key at https://openalex.org/settings/api and "
                     "pass api_key=... or set OPENALEX_API_KEY. Details: " + str(exc)[:300]
                 ) from exc
-            if "HTTP 429" in str(exc):
+            if "HTTP 429" in str(exc) and "temporarily" not in str(exc):  # not just busy
                 raise OpenAlexError(self._spent_budget()) from exc
             raise
         assert data is not None

@@ -271,3 +271,11 @@ def test_retracted_works_are_counted():
     counts = count_works("publication_year", years=2022, client=c)
     assert counts.to_dict() == {"2022": 2} and counts.attrs["total"] == 2
     assert source_growth(["S1"], (2022, 2022), client=c)["works"].tolist() == [2]
+
+
+def test_a_busy_search_is_not_a_spent_budget(monkeypatch):
+    monkeypatch.setattr("metascience._http.time.sleep", lambda s: None)
+    busy = FakeResponse({"message": "Anonymous search is temporarily rate-limited."}, 429)
+    c = OpenAlexClient(cache_dir=None, session=FakeSession(lambda u, p: busy), api_key="")
+    with pytest.raises(OpenAlexError, match="temporarily rate-limited"):
+        fetch_works(years=2023, client=c)
