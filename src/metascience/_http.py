@@ -1,4 +1,4 @@
-"""Shared JSON-over-HTTP client with retries and a disk cache."""
+"""Shared JSON-over-HTTP client with retries and a cache, in memory or in a folder."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import os
 import re
 import threading
 import time
+from collections import OrderedDict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,10 @@ from . import __version__
 RETRY_STATUS = (429, 500, 502, 503, 504)
 #: Longest wait, in seconds, that a source can ask for before the request is given up.
 LONGEST_WAIT = 60
+#: Most characters of answers kept in memory; the ones unused for longest leave first.
+MEMORY_LIMIT = 64_000_000
+_memory: OrderedDict[str, tuple[float, str]] = OrderedDict()
+_memory_lock = threading.Lock()
 
 
 class APIError(RuntimeError):
@@ -31,7 +36,9 @@ class JSONClient:
     Parameters
     ----------
     cache_dir:
-        Folder where answers are stored as JSON. ``None`` turns caching off.
+        ``"memory"`` (default) keeps the answers until Python closes and writes
+        nothing to disk. A folder keeps them as JSON between sessions. ``None``
+        turns caching off.
     max_age:
         Ignore cached answers older than this many seconds. ``None`` keeps them forever.
     max_retries:
@@ -47,13 +54,14 @@ class JSONClient:
 
     def __init__(
         self,
-        cache_dir: str | Path | None = ".metascience_cache",
+        cache_dir: str | Path | None = "memory",
         max_age: float | None = None,
         max_retries: int = 5,
         timeout: float = 30.0,
         session: requests.Session | None = None,
     ) -> None:
-        self.cache_dir = Path(cache_dir) if cache_dir is not None else None
+        self.in_memory = cache_dir == "memory"
+        self.cache_dir = None if cache_dir is None or self.in_memory else Path(cache_dir)
         self.max_age = max_age
         self.max_retries = max_retries
         self.timeout = timeout
@@ -65,9 +73,23 @@ class JSONClient:
     def _cache_path(self, endpoint: str, params: dict[str, Any]) -> Path | None:
         if self.cache_dir is None:
             return None
+        return self.cache_dir / f"{self._cache_key(endpoint, params)}.json"
+
+    def _cache_key(self, endpoint: str, params: dict[str, Any]) -> str:
         key = json.dumps([self.base_url, endpoint, sorted(params.items())], default=str)
-        digest = hashlib.sha256(key.encode("utf-8")).hexdigest()[:32]
-        return self.cache_dir / f"{digest}.json"
+        return hashlib.sha256(key.encode("utf-8")).hexdigest()[:32]
+
+    def _read_memory(self, key: str) -> dict[str, Any] | None:
+        with _memory_lock:
+            if not self.in_memory or key not in _memory:
+                return None
+            when, text = _memory[key]
+            if self.max_age is not None and time.time() - when > self.max_age:
+                return None
+            _memory.move_to_end(key)
+        stored = json.loads(text)
+        self.last_retrieved = stored["_retrieved"]
+        return stored["data"]
 
     def _read_cache(self, path: Path | None) -> dict[str, Any] | None:
         if path is None or not path.exists():
@@ -101,7 +123,8 @@ class JSONClient:
         """
         params = dict(params or {})
         cache_path = self._cache_path(endpoint, params)
-        cached = self._read_cache(cache_path)
+        key = self._cache_key(endpoint, params)
+        cached = self._read_memory(key) if self.in_memory else self._read_cache(cache_path)
         if cached is not None:
             return cached
 
@@ -125,12 +148,13 @@ class JSONClient:
                         data, last_error = None, "the answer is not the one expected"
                 if data is not None:
                     self.last_retrieved = datetime.now(timezone.utc).isoformat()
-                    if cache_path is not None:
-                        cache_path.parent.mkdir(parents=True, exist_ok=True)
-                        _write_whole(
-                            cache_path,
-                            json.dumps({"_retrieved": self.last_retrieved, "data": data}),
-                        )
+                    if self.in_memory or cache_path is not None:
+                        text = json.dumps({"_retrieved": self.last_retrieved, "data": data})
+                        if cache_path is None:
+                            _keep(key, text)
+                        else:
+                            cache_path.parent.mkdir(parents=True, exist_ok=True)
+                            _write_whole(cache_path, text)
                     return data
                 if response.status_code == 404 and missing_ok:
                     return None
@@ -153,6 +177,16 @@ def _hide(message: str, private_params: dict[str, Any] | None) -> str:
     for name in private_params or {}:
         message = re.sub(rf"({re.escape(name)}=)[^&\s]+", r"\1***", message)
     return message
+
+
+def _keep(key: str, text: str) -> None:
+    """Keep an answer in memory, within the limit."""
+    with _memory_lock:
+        _memory[key] = (time.time(), text)
+        _memory.move_to_end(key)
+        size = sum(len(t) for _, t in _memory.values())
+        while size > MEMORY_LIMIT:
+            size -= len(_memory.popitem(last=False)[1][1])
 
 
 def _write_whole(path: Path, text: str) -> None:

@@ -34,7 +34,7 @@ class UnpaywallClient(JSONClient):
     def __init__(
         self,
         email: str | None = None,
-        cache_dir: str | Path | None = ".metascience_cache",
+        cache_dir: str | Path | None = "memory",
         max_age: float | None = None,
         max_retries: int = 5,
         timeout: float = 30.0,

@@ -89,7 +89,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"metascience {__version__}")
     parser.add_argument("--api-key", help="OpenAlex API key (default: $OPENALEX_API_KEY)")
     parser.add_argument("--no-cache", action="store_true", help="do not read or write the cache")
-    parser.add_argument("--cache-dir", default=".metascience_cache", help="cache folder")
+    parser.add_argument("--cache-dir", default="memory", metavar="DIR",
+                        help="keep the answers in this folder (default: nothing is written)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("fetch", help="download works as a table")

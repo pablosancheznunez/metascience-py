@@ -13,9 +13,10 @@ a free key at <https://openalex.org/settings/api> and set it once:
 export OPENALEX_API_KEY=...        # PowerShell: $env:OPENALEX_API_KEY = "..."
 ```
 
-Every answer is cached in `.metascience_cache/`, so repeating a query costs
-nothing and gives the same result. To refresh answers older than a day, use
-`OpenAlexClient(max_age=86400)`. To turn the cache off, use `cache_dir=None`.
+Every answer is kept in memory until Python closes, so repeating a query costs
+nothing, and nothing is written to your computer. To keep the answers between
+sessions, give a folder: `OpenAlexClient(cache_dir="answers")`; with
+`max_age=86400`, those older than a day are asked again. To turn the cache off, use `cache_dir=None`.
 
 ## 1. Cheap counts first
 

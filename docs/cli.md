@@ -48,4 +48,5 @@ Options common to every command:
 | `--include-paratext` | Keep covers and front matter |
 | `-o FILE.csv` | Save as CSV plus `FILE.provenance.json` |
 | `--api-key KEY` | OpenAlex key (default `$OPENALEX_API_KEY`) |
-| `--no-cache`, `--cache-dir DIR` | Cache control |
+| `--cache-dir DIR` | Keep the answers in a folder, to repeat a query at no cost (by default nothing is written) |
+| `--no-cache` | Ask again for everything |

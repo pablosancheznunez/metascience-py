@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.6 (unreleased)
+
+- Nothing is left on the computer unless you ask. The answers of OpenAlex, Crossref and Unpaywall
+  were kept in a `.metascience_cache` folder wherever you worked; now they stay in memory and go
+  when Python closes. To keep them between sessions, pass `cache_dir=".metascience_cache"` to the
+  client, or `--cache-dir` in the command line. The old folders can be deleted.
+
 ## 0.9.5 (2026-12-29)
 
 - When the daily budget of OpenAlex is spent, the error comes at once and says what to do. It

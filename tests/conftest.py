@@ -8,9 +8,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from metascience import OpenAlexClient, works_to_frame
+from metascience import OpenAlexClient, _http, works_to_frame
 
 DATA = Path(__file__).parent / "data"
+
+
+@pytest.fixture(autouse=True)
+def _no_answers_from_other_tests() -> None:
+    _http._memory.clear()
 
 
 def load_pages() -> list[dict]:

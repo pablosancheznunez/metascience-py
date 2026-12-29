@@ -71,4 +71,4 @@ for a reproducible random sample.
 - **Institution filter.** `ror=` matches works where *any* author is affiliated
   with the institution. It is not a fractional count.
 - **Moving data.** OpenAlex and Crossref change over time. Keep the provenance,
-  and use the cache or `save` to freeze the data behind a result.
+  and use a cache folder (`cache_dir=`) or `save` to freeze the data behind a result.

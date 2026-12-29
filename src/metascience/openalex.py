@@ -108,7 +108,7 @@ class OpenAlexError(APIError):
 
 
 class OpenAlexClient(JSONClient):
-    """OpenAlex client with cursor paging, retries and a disk cache.
+    """OpenAlex client with cursor paging, retries and a cache.
 
     Parameters
     ----------
@@ -125,7 +125,7 @@ class OpenAlexClient(JSONClient):
     def __init__(
         self,
         api_key: str | None = None,
-        cache_dir: str | Path | None = ".metascience_cache",
+        cache_dir: str | Path | None = "memory",
         max_age: float | None = None,
         max_retries: int = 5,
         timeout: float = 30.0,
@@ -168,6 +168,9 @@ class OpenAlexClient(JSONClient):
         if self.cache_dir is not None:
             parts.append("The answers already received are kept: run it again and it goes on "
                          "from there.")
+        elif self.in_memory:
+            parts.append("The answers already received are kept until Python closes; to keep "
+                         "them longer, pass cache_dir=\"folder\".")
         parts.append("Files exported from Web of Science, Scopus, Dimensions or Lens can be "
                      "read without OpenAlex, with read_export().")
         return " ".join(parts)
