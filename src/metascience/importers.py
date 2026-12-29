@@ -18,6 +18,7 @@ import io
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+from zipfile import BadZipFile
 
 import pandas as pd
 
@@ -136,7 +137,10 @@ def read_export(path: str | Path, database: str | None = None) -> pd.DataFrame:
     """
     path = Path(path)
     if path.suffix.lower() in (".xlsx", ".xls"):
-        raw = pd.read_excel(path, dtype=str)
+        try:
+            raw = pd.read_excel(path, dtype=str)
+        except (ValueError, BadZipFile) as e:
+            raise ValueError(f"{path.name} cannot be read as an Excel file: {e}") from e
         is_m = {"au", "ti", "py"} <= _lower(raw.columns)
         database = database or ("bibliometrix" if is_m else "scopus")
         out = _normalise(raw, database)

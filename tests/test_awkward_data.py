@@ -102,7 +102,8 @@ def test_the_command_line_says_what_is_wrong(tmp_path, capsys):
     from metascience import cli
 
     (tmp_path / "a.csv").write_text("a,b\n1,2\n")
-    for name in ("a.csv", "missing.csv"):
+    (tmp_path / "a.xlsx").write_text("x")
+    for name in ("a.csv", "a.xlsx", "missing.csv"):
         assert cli.main(["import", str(tmp_path / name)]) == 1
         assert "metascience: error:" in capsys.readouterr().err
 
