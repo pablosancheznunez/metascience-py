@@ -5,14 +5,22 @@ repo_url: https://github.com/pablosancheznunez/metascience-py
 repo_name: pablosancheznunez/metascience-py
 theme:
   name: material
+  font: false
+  icon:
+    logo: material/chart-scatter-plot
   features:
     - content.code.copy
     - navigation.sections
   palette:
     - scheme: default
+      primary: custom
+      accent: custom
       toggle: {icon: material/brightness-7, name: Dark mode}
     - scheme: slate
+      primary: custom
+      accent: custom
       toggle: {icon: material/brightness-4, name: Light mode}
+extra_css: [stylesheets/site.css]
 nav:
   - Home: index.md
   - Tutorial: tutorial.md

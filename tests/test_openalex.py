@@ -150,6 +150,22 @@ def test_retry_after_header(pages, monkeypatch):
     assert waits == [7]
 
 
+def test_spent_budget_is_explained_without_waiting(pages, monkeypatch, tmp_path):
+    waits = []
+    monkeypatch.setattr("metascience._http.time.sleep", waits.append)
+    monkeypatch.delenv("OPENALEX_API_KEY", raising=False)
+    session = FakeSession(lambda url, params: FakeResponse({}, 429, {"Retry-After": "10617"}))
+    c = OpenAlexClient(cache_dir=tmp_path, session=session)
+    expected = "OPENALEX_API_KEY.*already received are kept.*read_export"
+    with pytest.raises(OpenAlexError, match=expected):
+        fetch_works(years=2023, client=c)
+    assert len(session.calls) == 1 and waits == []
+    c = OpenAlexClient(cache_dir=None, session=session, api_key="secret")
+    with pytest.raises(OpenAlexError, match="budget of your key is spent") as e:
+        fetch_works(years=2023, client=c)
+    assert "secret" not in str(e.value) and "kept" not in str(e.value)
+
+
 def test_client_error_not_retried(pages):
     session = FakeSession(works_handler(pages), fail_first=10, status=400)
     c = OpenAlexClient(cache_dir=None, session=session, api_key="")

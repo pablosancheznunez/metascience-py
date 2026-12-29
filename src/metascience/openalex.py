@@ -147,10 +147,30 @@ class OpenAlexClient(JSONClient):
                     "is not valid). Get a free key at https://openalex.org/settings/api and "
                     "pass api_key=... or set OPENALEX_API_KEY. Details: " + str(exc)[:300]
                 ) from exc
+            if "HTTP 429" in str(exc):
+                raise OpenAlexError(self._spent_budget()) from exc
             raise
         assert data is not None
         self.last_meta = data.get("meta", {}) or {}
         return data
+
+    def _spent_budget(self) -> str:
+        """Say why OpenAlex refused a request and how to go on."""
+        parts = ["OpenAlex refused the request (HTTP 429)."]
+        if self.api_key:
+            parts.append("The daily budget of your key is spent.")
+        else:
+            parts.append(
+                "The free daily budget, shared by everyone on your network, is spent. Get a "
+                "free key at https://openalex.org/settings/api and pass api_key=... or set "
+                "OPENALEX_API_KEY."
+            )
+        if self.cache_dir is not None:
+            parts.append("The answers already received are kept: run it again and it goes on "
+                         "from there.")
+        parts.append("Files exported from Web of Science, Scopus, Dimensions or Lens can be "
+                     "read without OpenAlex, with read_export().")
+        return " ".join(parts)
 
     def iter_works(
         self,

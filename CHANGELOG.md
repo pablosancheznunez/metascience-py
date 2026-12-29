@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.5 (unreleased)
+
+- When the daily budget of OpenAlex is spent, the error comes at once and says what to do. It
+  used to wait up to four minutes and show the raw answer of the service.
+- The website has its own front page, with a result made with the example data.
+
 ## 0.9.4 (2026-12-29)
 
 - Excel files and paper drafts are written also with pandas 2.0; 0.9.2 and 0.9.3 failed there.

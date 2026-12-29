@@ -8,10 +8,38 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ORCID](https://img.shields.io/badge/ORCID-0000--0001--7845--9506-A6CE39?logo=orcid&logoColor=white)](https://orcid.org/0000-0001-7845-9506)
 
-Indicators for **metascience** (research on research), built only on open
-scholarly data: [OpenAlex](https://openalex.org),
+**Measure how research works, with open data that anyone can check.**
+
+For people who study science or have to answer for it: researchers, libraries,
+evaluation offices. metascience measures open access, integrity, impact and
+collaboration, and every table says where it comes from.
+
+```python
+import metascience as ms
+
+works = ms.example_works()               # 500 articles, nothing to download
+ms.oa_rate(works, by="year", ci=True)
+```
+
+| year | k | n | oa_rate | ci_low | ci_high |
+|---|---|---|---|---|---|
+| 2015 | 26 | 66 | 0.39 | 0.29 | 0.51 |
+| ... | | | | | |
+| 2024 | 24 | 32 | 0.75 | 0.58 | 0.87 |
+| 2025 | 18 | 29 | 0.62 | 0.44 | 0.77 |
+
+The intervals are there for a reason: 0.75 and 0.62 look different, but with so
+few works they cannot be told apart.
+
+**Without programming**: `uvx --from "metascience[app]" metascience app` opens
+the same analyses in the browser, in English or Spanish.
+
+The data come from [OpenAlex](https://openalex.org),
 [Crossref](https://www.crossref.org) (including the Retraction Watch database)
-and [Unpaywall](https://unpaywall.org).
+and [Unpaywall](https://unpaywall.org), or from your own Web of Science, Scopus,
+Dimensions, Lens or PubMed files.
+
+## What it measures
 
 - **Open access**: status breakdown, OA rate with confidence intervals,
   licences, and benchmarks against countries or the whole of OpenAlex.
@@ -112,8 +140,9 @@ tutorial, the methods and their caveats, and the full API reference.
 ## API keys
 
 - **OpenAlex**: without a key, requests share a small daily budget per IP
-  address and a query returns at most 10,000 works. Get a free key at <https://openalex.org/settings/api> and set
-  `OPENALEX_API_KEY`.
+  address and a query returns at most 10,000 works. When the budget is spent,
+  metascience says so and keeps what it already received. Get a free key at
+  <https://openalex.org/settings/api> and set `OPENALEX_API_KEY`.
 - **Crossref**: optional e-mail for the polite pool, in `CROSSREF_MAILTO`.
 - **Unpaywall**: e-mail required, in `UNPAYWALL_EMAIL` or `email=`.
 

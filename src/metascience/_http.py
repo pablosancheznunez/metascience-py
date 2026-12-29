@@ -17,6 +17,8 @@ import requests
 from . import __version__
 
 RETRY_STATUS = (429, 500, 502, 503, 504)
+#: Longest wait, in seconds, that a source can ask for before the request is given up.
+LONGEST_WAIT = 60
 
 
 class APIError(RuntimeError):
@@ -138,7 +140,9 @@ class JSONClient:
                         break
                 retry_after = (getattr(response, "headers", None) or {}).get("Retry-After")
                 if retry_after and str(retry_after).isdigit():
-                    wait = min(int(retry_after), 60)
+                    wait = int(retry_after)
+                    if wait > LONGEST_WAIT:  # a daily quota is spent
+                        break
             if attempt < self.max_retries - 1:
                 time.sleep(wait)
         raise self.error_class(f"Request failed ({url}): {last_error}")

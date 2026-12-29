@@ -1,0 +1,53 @@
+/* Website of metascience: the research notebook of its studio. */
+@import url('https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Literata:opsz,wght@7..72,500;7..72,700&display=swap');
+
+[data-md-color-scheme="default"] {
+  --paper: #F5F8F7; --sheet: #FFFFFF; --rule: #DCE7E3; --ink: #16324A; --act: #1F5F8B; --on-act: #FFFFFF; --mark: #E3A600; --quiet: #5B6B78;
+}
+[data-md-color-scheme="slate"] {
+  --paper: #10212F; --sheet: #16293A; --rule: #1E3547; --ink: #E4EEF2; --act: #8FC1E3; --on-act: #10212F; --mark: #E3A600; --quiet: #A9BAC5;
+}
+[data-md-color-scheme] {
+  --md-default-bg-color: var(--paper); --md-default-fg-color: var(--ink); --md-typeset-color: var(--ink);
+  --md-default-fg-color--light: var(--quiet); --md-typeset-a-color: var(--act); --md-accent-fg-color: var(--act);
+  --md-primary-fg-color: var(--paper); --md-primary-bg-color: var(--ink); --md-primary-bg-color--light: var(--quiet);
+  --md-code-bg-color: var(--sheet); --md-footer-bg-color: #16324A; --md-footer-bg-color--dark: #10212F;
+  --md-text-font: "Atkinson Hyperlegible"; 
+}
+body { background-color: var(--paper); }
+.md-header { border-bottom: 2px solid var(--ink); }
+.md-typeset h1, .md-typeset h2, .md-typeset h3, .md-header__title { font-family: Literata, Georgia, serif; letter-spacing: -.01em; }
+.md-typeset h1, .md-typeset h2 { color: var(--ink); font-weight: 700; }
+.md-typeset pre > code, .md-typeset table:not([class]) { border: 1px solid var(--rule); background: var(--sheet); }
+.md-typeset td:first-child code { white-space: nowrap; }
+
+/* Links and focus */
+.md-typeset a { text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.md-header, .md-tabs { box-shadow: none !important; }
+.md-typeset .home h1 { margin: 0 0 1rem; color: var(--ink); }
+.md-typeset .home h2 { margin-top: 3.2rem; color: var(--ink); }
+.md-typeset .home .lead { font-size: 1rem; line-height: 1.6; max-width: 34rem; }
+.md-typeset .home .ways a { display: inline-block; margin: 0 1rem .5rem 0; padding: .55rem 0; font-weight: 700; }
+.md-typeset .home .ways a.main { padding: .55rem 1.1rem; background: var(--act); color: var(--on-act); text-decoration: none; }
+.md-typeset .home .ways a.main:hover { background: var(--ink); color: var(--paper); }
+.md-typeset .home figure { margin: 0; width: auto; max-width: none; }
+
+/* The front page is a sheet of graph paper with a plot pasted on it. */
+body:has(.home) .md-main {
+  background-image: linear-gradient(var(--rule) 1px, transparent 1px), linear-gradient(90deg, var(--rule) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.md-typeset .home .opening { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem; align-items: center; padding-top: 1rem; }
+.md-typeset .home h1 { font-size: 2.1rem; line-height: 1.15; }
+.md-typeset .home figure { background: var(--sheet); border: 1px solid var(--ink); padding: 1rem 1rem .8rem; }
+.md-typeset .home svg { width: 100%; height: auto; }
+.md-typeset .home svg text { font: 13px "Atkinson Hyperlegible", sans-serif; fill: var(--quiet); }
+.md-typeset .home svg .ax { stroke: var(--rule); } .md-typeset .home svg .ci { stroke: var(--act); stroke-width: 2.5; opacity: .55; } .md-typeset .home svg circle { fill: var(--act); }
+.md-typeset .home figcaption { margin: .4rem 0 0; max-width: none; font-style: normal; text-align: left; font-size: .7rem; color: var(--ink); }
+.md-typeset .home .ledger { margin: 0; border-top: 2px solid var(--ink); background: var(--sheet); }
+.md-typeset .home .ledger div { display: grid; grid-template-columns: 3fr 2fr; gap: 1.5rem; padding: .8rem 1rem; border-bottom: 1px solid var(--rule); }
+.md-typeset .home .ledger dt { font-weight: 700; } .md-typeset .home .ledger dd { margin: 0; }
+.md-typeset .home .signal span { background: linear-gradient(transparent 60%, color-mix(in srgb, var(--mark) 50%, transparent) 60%); }
+@media (max-width: 60em) { .md-typeset .home .opening { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; } .md-typeset .home h1 { font-size: 1.7rem; } }
+@media (max-width: 40em) { .md-typeset .home .ledger div { grid-template-columns: 1fr; gap: .2rem; } }
