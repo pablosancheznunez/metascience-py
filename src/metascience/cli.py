@@ -23,6 +23,7 @@ from typing import cast
 import pandas as pd
 
 from . import __version__
+from ._http import APIError
 from .cite import cite
 from .forensics import forensic_screen
 from .importers import enrich, read_exports
@@ -142,6 +143,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    try:
+        return _run(args)
+    except (APIError, ValueError, OSError) as e:
+        print(f"metascience: error: {e}", file=sys.stderr)
+        return 1
+
+
+def _run(args: argparse.Namespace) -> int:
     if args.command == "cite":
         print(cite())
         print()

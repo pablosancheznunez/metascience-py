@@ -22,6 +22,7 @@ from typing import Any
 import pandas as pd
 
 from ._http import batched, normalize_doi
+from .columns import said
 from .openalex import SELECT_FIELDS, OpenAlexClient, works_to_frame
 from .provenance import stamp
 
@@ -219,7 +220,8 @@ def to_bibliometrix(works: pd.DataFrame) -> pd.DataFrame:
     def joined(column: str, upper: bool = False) -> pd.Series:
         if column not in works:
             return pd.Series("", index=works.index)
-        values = works[column].map(lambda v: ";".join(str(x) for x in v) if isinstance(v, (list, tuple)) else ("" if v is None or v != v else str(v)))  # noqa: E501
+        values = works[column].map(
+            lambda v: ";".join(str(x) for x in v) if isinstance(v, (list, tuple)) else said(v))
         return values.str.upper() if upper else values
 
     def short(names: Any) -> str:

@@ -20,6 +20,7 @@ import numpy as np
 import pandas as pd
 
 from .. import __version__
+from ..columns import excel_ready
 from ..mapping import _items, export_network
 
 __all__ = [
@@ -36,8 +37,6 @@ __all__ = [
 
 PROJECT_VERSION = 1
 
-#: Control characters that some abstracts carry and Excel does not accept.
-_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 
 def _cell(value: Any) -> Any:
@@ -72,8 +71,7 @@ def to_excel(sheets: Mapping[str, pd.DataFrame | pd.Series]) -> bytes:
                 sheet = f"{base[:28]} {n}"
                 n += 1
             used.add(sheet.lower())
-            clean = flat(table).map(lambda v: _CONTROL.sub(" ", v) if isinstance(v, str) else v)
-            clean.to_excel(writer, sheet_name=sheet, index=False)
+            excel_ready(flat(table)).to_excel(writer, sheet_name=sheet, index=False)
     return buffer.getvalue()
 
 

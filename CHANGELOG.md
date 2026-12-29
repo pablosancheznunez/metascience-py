@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4 (2026-12-29)
+
+- Excel files and paper drafts are written also with pandas 2.0; 0.9.2 and 0.9.3 failed there.
+- Word drafts and `to_bibliometrix()` work when whole numbers or yes/no columns have gaps.
+- The command line says what is wrong with a file or a source, instead of a Python error.
+- Every push is tested with the oldest dependencies accepted.
+
 ## 0.9.3 (2026-12-29)
 
 - `llm_vocabulary()` gave wrong figures when the table came from joining others with

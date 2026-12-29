@@ -96,3 +96,21 @@ def test_tables_without_rows_keep_their_columns():
                           "year": [2020] * 60 + [2024] * 60, "abstract": "we delve"})
     full = ms.llm_vocabulary(works, markers=["delve"])
     assert set(ms.llm_vocabulary(works.head(0), markers=["delve"])) == set(full)
+
+
+def test_the_command_line_says_what_is_wrong(tmp_path, capsys):
+    from metascience import cli
+
+    (tmp_path / "a.csv").write_text("a,b\n1,2\n")
+    for name in ("a.csv", "missing.csv"):
+        assert cli.main(["import", str(tmp_path / name)]) == 1
+        assert "metascience: error:" in capsys.readouterr().err
+
+
+def test_whole_numbers_with_gaps():
+    pytest.importorskip("docx")
+    from metascience.paper import Draft
+
+    table = pd.DataFrame({"n": pd.array([1, None], dtype="Int64"),
+                          "yes": pd.array([True, None], dtype="boolean").astype(object)})
+    Draft("Title").table(table, "T")
