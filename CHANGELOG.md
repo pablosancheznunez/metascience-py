@@ -1,10 +1,22 @@
 # Changelog
 
-## Unreleased
+## 0.9.2 (2026-12-29)
 
 - Retracted works are back in downloads, samples and counts. OpenAlex now leaves them out
   unless asked (`include_pulled=true`), so retraction rates were 0 and the counts too low.
   Answers in the cache without them are not used again.
+- `ai_methods()` finds the plurals: "neural networks", "large language models", "random
+  forests". It counts more works than before.
+- `lotka()` no longer gives an empty exponent with tens of thousands of authors.
+- `update_notices()` works when a DOI has a comma; one of them stopped the whole request.
+- `export_network()` keeps names such as "net_0.5"; "net_0.8" overwrote it.
+- RIS and BibTeX exports work when a work has no year, and Excel ones when a text has control
+  characters.
+- Projects saved by the studio keep the type of each column, and their columns when empty.
+- The studio no longer stops with data without years or without works, nor with a file that
+  it cannot read: it says so.
+- Exports in UTF-16 (older Web of Science) are read, and those in Windows encoding keep their
+  accents.
 
 ## 0.9.1 (2026-12-28)
 

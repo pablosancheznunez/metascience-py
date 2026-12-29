@@ -231,6 +231,11 @@ def reference_note() -> str:
     return f"\n\n## {title}\n\n{text}{names}.\n"
 
 
+def not_read(error: Exception) -> None:
+    """Say that a file could not be read."""
+    st.error(T(f"No se pudo leer: {error}", f"Could not read it: {error}"))
+
+
 def source_failed(where: str, error: Exception) -> None:
     """Say that a source did not answer and that the rest still works."""
     st.error(f"{where}: {error}")
@@ -309,7 +314,7 @@ def own_spreadsheet() -> None:
     try:
         frame = read_spreadsheet(upload.getvalue(), upload.name)
     except Exception as e:  # noqa: BLE001
-        st.error(T(f"No se pudo leer: {e}", f"Could not read it: {e}"))
+        not_read(e)
         return
     mapping = pick_columns(frame, ROLES)
     if mapping is None:
@@ -322,7 +327,11 @@ def own_spreadsheet() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / upload.name
         path.write_bytes(upload.getvalue())
-        exported = ms.read_spreadsheet(path, columns)
+        try:
+            exported = ms.read_spreadsheet(path, columns)
+        except Exception as e:  # noqa: BLE001
+            not_read(e)
+            return
     code = [f"exported = ms.read_spreadsheet({upload.name!r}, columns={columns!r})"]
     works = exported
     if enrich:
@@ -464,7 +473,11 @@ def page_import() -> None:
                     p = Path(tmp) / f.name
                     p.write_bytes(f.getvalue())
                     paths.append(p)
-                exported = ms.read_exports(paths)
+                try:
+                    exported = ms.read_exports(paths)
+                except Exception as e:  # noqa: BLE001
+                    not_read(e)
+                    return
                 names = [f.name for f in files]
                 code = [f"exported = ms.read_exports({names!r})"]
                 works = exported
@@ -505,6 +518,9 @@ def page_import() -> None:
                     source_failed("OpenAlex", e)
                     return
             found = works[works["matched"]].reset_index(drop=True)
+            if found.empty:
+                st.error(T("OpenAlex no tiene ninguno de esos DOI.", "OpenAlex has none of those DOIs."))
+                return
             if len(found) < len(works):
                 st.warning(T(f"{len(works) - len(found)} DOI no encontrados.", f"{len(works) - len(found)} DOIs not found."))  # noqa: E501
             load(found, T(f"{len(found)} DOI", f"{len(found)} DOIs"),
@@ -515,7 +531,11 @@ def page_import() -> None:
     else:
         up = st.file_uploader(T("Proyecto (.metascience.zip)", "Project (.metascience.zip)"), type="zip")
         if up is not None and st.button(T("Abrir", "Open"), type="primary"):
-            works, code, meta = load_project(up.getvalue())
+            try:
+                works, code, meta = load_project(up.getvalue())
+            except Exception:  # noqa: BLE001
+                st.error(T("Este archivo no es un proyecto de metascience.", "This file is not a metascience project."))
+                return
             load(works, up.name, code)
             S.label = meta.get("settings", {}).get("label", up.name)
             st.rerun()
@@ -526,10 +546,11 @@ def page_import() -> None:
 
 def page_explore() -> None:
     works = S.works
+    dated = "year" in works and works["year"].notna().any()
     st.header(T("Explorar", "Explore"))
     c = st.columns(5)
     c[0].metric(T("Obras", "Works"), f"{len(works):,}")
-    if "year" in works:
+    if dated:
         lo, hi = int(works["year"].min()), int(works["year"].max())
         c[1].metric(T("Años", "Years"), f"{lo}–{hi % 100:02d}" if hi // 100 == lo // 100 else f"{lo}–{hi}")
     if "source" in works:
@@ -539,7 +560,7 @@ def page_explore() -> None:
         c[3].metric(T("Autores", "Authors"), f"{n_authors:,}")
     if "cited_by_count" in works:
         c[4].metric(T("Citas", "Citations"), f"{int(works['cited_by_count'].sum()):,}")
-    if "year" in works:
+    if dated:
         st.altair_chart(charts.per_year(works, T("Obras por año", "Works per year")), width="stretch")
 
     st.subheader(T("Filtrar", "Filter"))
@@ -565,7 +586,7 @@ def page_explore() -> None:
         mask &= works["type"].isin(types)
         conditions.append(f'works["type"].isin({types!r})')
     st.caption(T(f"{int(mask.sum()):,} de {len(works):,} obras", f"{int(mask.sum()):,} of {len(works):,} works"))
-    if conditions and st.button(T("Analizar solo estas obras", "Analyse only these works")):
+    if conditions and mask.any() and st.button(T("Analizar solo estas obras", "Analyse only these works")):
         kept = works[mask].reset_index(drop=True)
         kept.attrs = works.attrs
         code = S.code + [f"works = works[{' & '.join(f'({c})' for c in conditions)}].reset_index(drop=True)"]
@@ -618,7 +639,7 @@ def tab_production() -> None:
         lk = compute("lotka", "lotka = ms.lotka(works)", lambda: ms.lotka(S.works))
         st.altair_chart(charts.lotka_plot(lk), width="stretch")
         beta = lk.attrs.get("beta")
-        if beta:
+        if beta and pd.notna(beta):
             st.caption(f"β = {beta:.2f}")
 
 
@@ -1023,5 +1044,8 @@ if step == 0 or S.works is None:
     if step != 0:
         st.warning(T("Primero importa datos.", "Import data first."))
     page_import()
+elif S.works.empty:
+    st.info(T("No hay ninguna obra: cambia la búsqueda o elige otro archivo en el paso 1.",
+              "There are no works: change the search or choose another file in step 1."))  # fmt: skip
 else:
     [page_import, page_explore, page_analyse, page_export][step]()

@@ -62,6 +62,7 @@ AI_TERMS: dict[str, list[str]] = {
         "generative ai",
         "generative artificial intelligence",
         "modelo de lenguaje",
+        "modelos de lenguaje",
         "inteligencia artificial generativa",
     ],
     "ai_general": [
@@ -142,7 +143,7 @@ def ai_methods(
     out = pd.DataFrame({id_column: works[id_column].to_numpy()})
     found: list[set[str]] = [set() for _ in range(len(works))]
     for fam, terms in AI_TERMS.items():
-        rx = re.compile(r"\b(" + "|".join(re.escape(t) for t in terms) + r")\b")
+        rx = re.compile(r"\b(" + "|".join(re.escape(t) for t in terms) + r")(?:s|es)?\b")
         hits = txt.str.findall(rx)
         out[fam] = hits.map(bool).to_numpy()
         for i, h in enumerate(hits):

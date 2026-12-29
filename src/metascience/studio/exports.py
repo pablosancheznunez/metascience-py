@@ -36,6 +36,9 @@ __all__ = [
 
 PROJECT_VERSION = 1
 
+#: Control characters that some abstracts carry and Excel does not accept.
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
 
 def _cell(value: Any) -> Any:
     if isinstance(value, (list, tuple, set, np.ndarray)):
@@ -65,19 +68,25 @@ def to_excel(sheets: Mapping[str, pd.DataFrame | pd.Series]) -> bytes:
         for name, table in sheets.items():
             sheet = re.sub(r"[\[\]:*?/\\]", " ", str(name))[:31] or "Sheet"
             base, n = sheet, 2
-            while sheet in used:
+            while sheet.lower() in used:
                 sheet = f"{base[:28]} {n}"
                 n += 1
-            used.add(sheet)
-            flat(table).to_excel(writer, sheet_name=sheet, index=False)
+            used.add(sheet.lower())
+            clean = flat(table).map(lambda v: _CONTROL.sub(" ", v) if isinstance(v, str) else v)
+            clean.to_excel(writer, sheet_name=sheet, index=False)
     return buffer.getvalue()
 
 
 def _value(row: pd.Series, column: str) -> Any:
     value = row.get(column)
-    if value is None or (isinstance(value, float) and np.isnan(value)):
+    if value is None or (pd.api.types.is_scalar(value) and pd.isna(value)):
         return None
     return value
+
+
+def _line(value: Any) -> str:
+    """Return a text in one line, as a RIS field needs."""
+    return " ".join(str(value).split())
 
 
 def to_ris(works: pd.DataFrame) -> str:
@@ -87,7 +96,7 @@ def to_ris(works: pd.DataFrame) -> str:
         kind = "JOUR" if _value(row, "type") in (None, "article", "review", "letter") else "GEN"
         lines.append(f"TY  - {kind}")
         if _value(row, "title"):
-            lines.append(f"TI  - {row['title']}")
+            lines.append(f"TI  - {_line(row['title'])}")
         for name in _items(_value(row, "author_names")):
             lines.append(f"AU  - {name}")
         if _value(row, "year") is not None:
@@ -99,7 +108,7 @@ def to_ris(works: pd.DataFrame) -> str:
         for kw in _items(_value(row, "keywords")):
             lines.append(f"KW  - {kw}")
         if _value(row, "abstract"):
-            lines.append(f"AB  - {row['abstract']}")
+            lines.append(f"AB  - {_line(row['abstract'])}")
         if _value(row, "openalex_id"):
             lines.append(f"UR  - https://openalex.org/{row['openalex_id']}")
         lines.append("ER  - ")
@@ -170,6 +179,7 @@ def save_project(
         "metascience_version": __version__,
         "saved": datetime.now(timezone.utc).isoformat(),
         "provenance": works.attrs.get("provenance"),
+        "dtypes": {str(c): str(t) for c, t in works.dtypes.items()},
         "settings": dict(settings or {}),
     }
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -186,6 +196,11 @@ def load_project(data: bytes) -> tuple[pd.DataFrame, list[str], dict[str, Any]]:
         meta = json.loads(zf.read("project.json"))
         works = pd.read_json(io.StringIO(zf.read("works.json").decode("utf-8")), orient="records")
         code = json.loads(zf.read("code.json"))
+    dtypes = meta.get("dtypes") or {}  # not in projects saved before 0.9.2
+    if dtypes:
+        works = works.reindex(columns=list(dtypes))
+        nullable = ("Int64", "Float64", "boolean")
+        works = works.astype({c: t for c, t in dtypes.items() if t in nullable})
     if meta.get("provenance"):
         works.attrs["provenance"] = meta["provenance"]
     return works, list(code), meta

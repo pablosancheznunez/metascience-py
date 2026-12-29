@@ -139,3 +139,19 @@ def test_methods_name_the_updated_tables(monkeypatch) -> None:
     at.sidebar.radio[0].set_value(at.sidebar.radio[0].options[-1]).run()
     assert not at.exception, at.exception
     assert any("x.csv (2026-12-22, SHA-256 abababababab)" in m.value for m in at.markdown)
+
+
+@pytest.mark.parametrize("n", [0, 5])
+def test_works_without_a_year(n) -> None:
+    import pandas as pd
+
+    import metascience as ms
+
+    works = ms.example_works().head(n)
+    works["year"] = pd.array([pd.NA] * n, dtype="Int64")
+    at = AppTest.from_file(APP, default_timeout=180)
+    at.session_state["works"] = works
+    at.run()
+    for step in (1, 2, 3):
+        at.sidebar.radio[0].set_value(at.sidebar.radio[0].options[step]).run()
+        assert not at.exception, (step, at.exception)

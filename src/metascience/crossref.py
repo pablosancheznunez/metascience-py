@@ -16,6 +16,7 @@ import os
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import pandas as pd
 import requests
@@ -74,6 +75,22 @@ class CrossrefClient(JSONClient):
             params = {**params, "cursor": cursor}
 
 
+def _notice(
+    doi: str, upd: dict[str, Any], notice_doi: str | None, title: str | None
+) -> dict[str, Any]:
+    parts = (upd.get("updated") or {}).get("date-parts") or [[None]]
+    return {
+        "doi": doi,
+        "update_type": upd.get("type"),
+        "label": upd.get("label"),
+        "update_date": _date(parts[0]),
+        "notice_doi": normalize_doi(notice_doi),
+        "notice_title": title,
+        "update_source": upd.get("source"),
+        "record_id": upd.get("record-id"),
+    }
+
+
 def update_notices(
     dois: Iterable[str],
     *,
@@ -93,28 +110,25 @@ def update_notices(
     wanted = sorted({d for d in (normalize_doi(x) for x in dois) if d})
     client = client or CrossrefClient()
     rows = []
-    for batch in batched(wanted, batch_size):
+    # Crossref reads a comma as the end of a filter: these DOIs are asked for one by one.
+    for doi in (d for d in wanted if "," in d):
+        data = client.get_json(
+            f"works/{quote(doi, safe='')}",
+            private_params={"mailto": client.mailto},
+            missing_ok=True,
+        )
+        for upd in ((data or {}).get("message") or {}).get("updated-by") or []:
+            rows.append(_notice(doi, upd, upd.get("DOI"), None))
+    for batch in batched([d for d in wanted if "," not in d], batch_size):
         batch_set = set(batch)
         flt = ",".join(f"updates:{d}" for d in batch)
         for item in client.works({"filter": flt}):
             titles = item.get("title") or [None]
             for upd in item.get("update-to") or []:
                 target = normalize_doi(upd.get("DOI"))
-                if target not in batch_set:
+                if target is None or target not in batch_set:
                     continue
-                parts = (upd.get("updated") or {}).get("date-parts") or [[None]]
-                rows.append(
-                    {
-                        "doi": target,
-                        "update_type": upd.get("type"),
-                        "label": upd.get("label"),
-                        "update_date": _date(parts[0]),
-                        "notice_doi": normalize_doi(item.get("DOI")),
-                        "notice_title": titles[0],
-                        "update_source": upd.get("source"),
-                        "record_id": upd.get("record-id"),
-                    }
-                )
+                rows.append(_notice(target, upd, item.get("DOI"), titles[0]))
     out = pd.DataFrame(rows, columns=list(NOTICE_COLUMNS))
     if not out.empty:
         out = out.drop_duplicates(["doi", "update_type", "notice_doi"]).sort_values(

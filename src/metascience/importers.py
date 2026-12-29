@@ -106,6 +106,19 @@ ALIASES: dict[str, dict[str, tuple[str, ...]]] = {
 }
 
 
+def _read_text(path: Path) -> str:
+    """Read a text file in UTF-8, UTF-16 (older Web of Science) or Windows encoding."""
+    body = path.read_bytes()
+    if body.startswith((b"\xff\xfe", b"\xfe\xff")):
+        text = body.decode("utf-16", errors="replace")
+    else:
+        text = body.decode("utf-8-sig", errors="replace")
+        # Accents that are all unreadable: not UTF-8. A single bad byte does not change the rest.
+        if not {c for c in text if c > "\x7f"} - {"\ufffd"}:
+            text = text if text.isascii() else body.decode("cp1252", errors="replace")
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def read_export(path: str | Path, database: str | None = None) -> pd.DataFrame:
     """Read an export file into the common table (:data:`EXPORT_COLUMNS`).
 
@@ -128,7 +141,7 @@ def read_export(path: str | Path, database: str | None = None) -> pd.DataFrame:
         out = _normalise(raw, database)
         return stamp(out, source=f"{database} export", query={"file": path.name},
                      n_records=len(out))
-    text = path.read_text(encoding="utf-8-sig", errors="replace")
+    text = _read_text(path)
     database = database or detect_database(text)
     if database == "pubmed":
         raw = _read_medline(text)

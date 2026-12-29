@@ -36,6 +36,7 @@ References
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from itertools import combinations
@@ -179,7 +180,7 @@ def frequencies(
     counts = Counter(x for items in _lists(works, column, lower=lower) for x in items)
     out = pd.DataFrame(
         sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])), columns=["item", "n"]
-    )
+    ).astype({"n": int})
     out["share"] = (out["n"] / max(len(works), 1)).round(4)
     if top is not None:
         out = out.head(top)
@@ -219,7 +220,9 @@ def lotka(works: pd.DataFrame, column: str = "author_ids") -> pd.DataFrame:
     out["share"] = (out["n_authors"] / out["n_authors"].sum()).round(4)
     beta = c = float("nan")
     if len(out) >= 2:
-        slope, intercept = np.polyfit(np.log(out["n_works"]), np.log(out["share"]), 1)
+        slope, intercept = np.polyfit(
+            np.log(out["n_works"]), np.log(out["n_authors"] / out["n_authors"].sum()), 1
+        )
         beta, c = -float(slope), float(np.exp(intercept))
         out["expected"] = (c / out["n_works"] ** beta).round(4)
     else:
@@ -698,7 +701,9 @@ def export_network(
         ).to_csv(n, sep="\t", index=False, header=False)
         return [m, n]
     if format == "pajek":
-        p = base.with_suffix(".net")
+        # "net_0.5" has no extension: ".5" is part of its name
+        stem = base.stem if re.fullmatch(r"\.[A-Za-z]\w*", base.suffix) else base.name
+        p = base.with_name(stem + ".net")
         lines = [f"*Vertices {len(nodes)}"]
         lines += [f'{ids[x]} "{names.get(x, x).replace(chr(34), chr(39))}"' for x in nodes]
         lines.append("*Edges")
