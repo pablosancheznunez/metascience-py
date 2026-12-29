@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.6 (unreleased)
+## 0.9.6 (2026-12-29)
 
 - Nothing is left on the computer unless you ask. The answers of OpenAlex, Crossref and Unpaywall
   were kept in a `.metascience_cache` folder wherever you worked; now they stay in memory and go
